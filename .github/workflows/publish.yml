@@ -1,0 +1,26 @@
+name: Publish a release
+# Pushing an APK (Rover-x.y.apk) and notes.md to the "publish" branch puts it on the Releases page.
+on:
+  push:
+    branches: [publish]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Work out the version
+        id: ver
+        run: |
+          f=$(ls Rover-*.apk | head -1)
+          v=${f#Rover-}; v=${v%.apk}
+          echo "file=$f" >> "$GITHUB_OUTPUT"; echo "version=$v" >> "$GITHUB_OUTPUT"
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.version }}
+          target_commitish: main
+          name: Rover ${{ steps.ver.outputs.version }}
+          body_path: notes.md
+          files: ${{ steps.ver.outputs.file }}
+          make_latest: true
