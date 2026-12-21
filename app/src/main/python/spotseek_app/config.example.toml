@@ -1,0 +1,74 @@
+# spotseek settings. Copy this file to config.toml and fill in the first two sections.
+
+# Where finished songs go. Each playlist gets its own folder here.
+# "~/storage/shared/Music" is your phone's normal Music folder.
+download_dir = "~/storage/shared/Music/spotseek"
+
+# Where songs go: "library" = one music folder (download_dir above),
+# "folders" = a folder per playlist/album inside [playlist_folders] path.
+# Either way a song is stored once; other playlists point to it.
+storage = "library"
+
+[playlist_folders]
+path = "~/storage/shared/Music/spotseek Playlists"
+
+[spotify]
+# From developer.spotify.com/dashboard -> your app -> Settings
+client_id = "PASTE_YOUR_CLIENT_ID_HERE"
+# Must match the Redirect URI you added to the app, exactly
+redirect_uri = "http://127.0.0.1:8888/callback"
+
+[soulseek]
+# Any username/password. If the name is new, Soulseek creates the account on first login.
+username = "PICK_A_USERNAME"
+password = "PICK_A_PASSWORD"
+port = 60000
+# Some Soulseek users won't upload to people who share nothing.
+# true = share your downloaded music back (uses your data/upload when others download).
+share_downloads = false
+
+[quality]
+# Allowed formats, best first. Files in earlier formats are preferred.
+# Options: flac, mp3, m4a, ogg, opus, wav, alac, aiff
+formats = ["flac", "mp3"]
+
+# spotseek always tries the best quality it finds first (hi-res, then FLAC,
+# then 320, 256, 192 kbps...) and only falls back when nothing better works.
+# true  = best first: try the best quality found, fall back down to min_tier
+# false = minimum only: any source at or above min_tier, fastest first, no fallback
+best_first = true
+# lowest quality allowed: "hires", "lossless", "320", "256", "192" or "128"
+min_tier = "128"
+
+# Lossless files (flac, wav...): allowed bit depth and sample rate
+min_bit_depth = 16
+max_bit_depth = 24
+min_sample_rate = 44100
+max_sample_rate = 96000
+
+# File length must be within this many seconds of the Spotify version
+# (stops you getting radio edits, extended mixes or wrong songs)
+duration_tolerance = 5
+
+# Some files don't report bitrate or length. false = skip them (safer),
+# true = allow them (finds more songs)
+allow_missing_info = false
+
+[album_art]
+# "require"          - only keep files that already have album art embedded;
+#                      otherwise try another source
+# "embed_if_missing" - keep the file and add the cover from Spotify if it has none
+# "off"              - don't check
+mode = "embed_if_missing"
+# Covers smaller than this (pixels on the longest side) count as missing
+min_size = 500
+
+[search]
+wait_seconds = 12            # how long to collect results for each search
+max_attempts_per_track = 6   # how many different people to try per song
+parallel_downloads = 3       # songs searched/downloaded at the same time (1-10)
+queue_timeout = 45           # move on if a download hasn't started after this many seconds
+stall_timeout = 60           # give up if a download stops moving this long
+# Versions to avoid unless the Spotify title has the word too
+skip_words = ["remix", "live", "instrumental", "karaoke", "acapella", "a cappella",
+              "cover", "8d", "sped up", "slowed", "nightcore"]

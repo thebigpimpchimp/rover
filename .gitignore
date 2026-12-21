@@ -1,0 +1,10 @@
+build/
+.gradle/
+local.properties
+*.iml
+.idea/
+__pycache__/
+# never commit signing details
+signing.properties
+*.keystore
+*.jks
