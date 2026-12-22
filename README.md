@@ -1,6 +1,6 @@
 # Rover
 
-Rover downloads your Spotify playlists, albums and liked songs from Soulseek and plays them on your Android phone. It searches for the best quality copy it can find (FLAC where possible), keeps your playlists in step with Spotify, and has a full music player built in.
+Rover downloads your Spotify playlists, albums and liked songs from Soulseek and plays them on your Android phone. It searches for the best quality copy it can find (depending on what you set the filter to), keeps your playlists in step with Spotify (optional), and has a full music player built in.
 
 > **A note before you start:** Rover is a small personal project and is still fairly simple. Sorry in advance for any bugs or rough edges you run into.
 
@@ -16,7 +16,7 @@ You need two things: a **Spotify Client ID** (Spotify premium is needed for this
 
 ### 1. Spotify Client ID
 
-Rover reads your playlists through your own (free) Spotify developer app:
+Rover reads your playlists through your own Spotify developer app:
 
 1. Go to [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) and log in with your Spotify account.
 2. Tap **Create app**. Any name and description will do.
