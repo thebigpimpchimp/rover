@@ -12,7 +12,7 @@ Needs Android 8 or newer on a 64-bit (arm64) phone.
 
 ## Setup (about 5 minutes)
 
-You need two things: a **Spotify Client ID** and a **Soulseek username and password**.
+You need two things: a **Spotify Client ID** (Spotify premium is needed for this) and a **Soulseek username and password**.
 
 ### 1. Spotify Client ID
 
