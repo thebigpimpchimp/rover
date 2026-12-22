@@ -59,6 +59,7 @@ def loosen(q, keys):
         q["min_tier"] = "128"
         q["missing_bitrate_ok"] = True
         q.update(min_bit_depth=1, max_bit_depth=32, min_sample_rate=8000, max_sample_rate=768000)
+        q["min_kbps"] = 0
     if "length" in keys:    # other edits and masters, and files that don't say how long they are
         q["duration_tolerance"] = max(15, int(q["duration_tolerance"]) * 3)
         q["missing_duration_ok"] = True
@@ -142,6 +143,7 @@ def load_config():
     if q.get("min_tier") not in MIN_TIERS:
         br = int(q["min_bitrate"])
         q["min_tier"] = "320" if br >= 300 else "256" if br >= 250 else "192" if br >= 180 else "128"
+    q.setdefault("min_kbps", 0)   # lowest bitrate for every file, FLAC included (0 = off)
     q.setdefault("min_bit_depth", 16)
     q.setdefault("min_sample_rate", 44100)
     q.setdefault("max_bit_depth", 24)
@@ -704,7 +706,21 @@ def passes_quality(c, track, q):
             return "no bitrate info"
     if tier(c) < MIN_TIERS.get(q.get("min_tier", "128"), 1):
         return "below minimum quality"
+    floor = int(q.get("min_kbps") or 0)
+    if floor:
+        kb = actual_kbps(c)
+        if kb and kb < floor:   # files that don't say aren't turned away for it
+            return "below minimum bitrate"
     return None
+
+
+def actual_kbps(c):
+    """The file's real bitrate (what it says, or size over length), FLAC included; 0 if unknown."""
+    if c.bitrate:
+        return c.bitrate
+    if c.duration and c.size:
+        return c.size * 8 / c.duration / 1000
+    return 0
 
 
 # Different recordings of a song: a file that is one of these, when the Spotify song isn't (or the

@@ -1122,6 +1122,70 @@ class Engine:
         """Called when the phone switches between Wi-Fi and mobile data."""
         self.on_mobile = bool(mobile)
         self._net_update()
+        self._shares_changed()
+
+    # ---- sharing ----
+    _shared = {}          # folder path -> aioslsk shared directory, while connected
+    _share_lock = None
+
+    def share_dirs(self):
+        """The folders to share right now: none if sharing is off, or on mobile data with 'Only on Wi-Fi'."""
+        sl = self.cfg["soulseek"]
+        if not sl.get("share_downloads"):
+            return []
+        if sl.get("share_wifi_only", False) and self.on_mobile:
+            return []
+        with self.lock:
+            default = [self.library.root] + ([self.library.pf_base] if self.cfg.get("storage") == "folders" else [])
+        dirs = [os.path.expanduser(d) for d in (sl.get("share_dirs") or []) if str(d).strip()] or default
+        return sorted({os.path.realpath(d) for d in dirs if os.path.isdir(d)})
+
+    def sharing_state(self):
+        sl = self.cfg["soulseek"]
+        if not sl.get("share_downloads"):
+            return "off"
+        if sl.get("share_wifi_only", False) and self.on_mobile:
+            return "paused"
+        return "on" if self._shared else "waiting"
+
+    def _shares_changed(self):
+        if getattr(self, "loop", None) is not None:
+            self.loop.call_soon_threadsafe(lambda: asyncio.ensure_future(self._apply_shares()))
+
+    async def _apply_shares(self):
+        """Make the folders shared on Soulseek match share_dirs(): add new ones (and scan them), drop the rest."""
+        if self._share_lock is None:
+            self._share_lock = asyncio.Lock()
+        async with self._share_lock:
+            c = self.client
+            if not c:
+                return
+            try:
+                from aioslsk.shares.model import DirectoryShareMode
+            except Exception:
+                return
+            want = set(self.share_dirs())
+            shared = dict(self._shared)
+            for path in [p for p in shared if p not in want]:
+                try:
+                    c.shares.remove_shared_directory(shared.pop(path))
+                except Exception as e:
+                    print(f"[share] couldn't stop sharing {path}: {e}")
+            added = []
+            for path in sorted(want - set(shared)):
+                try:
+                    shared[path] = c.shares.add_shared_directory(path, share_mode=DirectoryShareMode.EVERYONE)
+                    added.append(shared[path])
+                except Exception as e:
+                    print(f"[share] couldn't share {path}: {e}")
+            self._shared = shared
+            self._changed()
+            for d in added:
+                try:
+                    await c.shares.scan_directory_files(d)
+                    await c.shares.scan_directory_file_attributes(d)
+                except Exception as e:
+                    print(f"[share] couldn't scan {getattr(d, 'directory', d)}: {e}")
 
     def _net_update(self):
         blocked = self.downloads_blocked()
@@ -1144,8 +1208,10 @@ class Engine:
             self.library.rescan()
             self.library.dedupe()
             self.library.save()
-        if new["soulseek"] != old["soulseek"] and not self.busy():
+        login = lambda c: {k: v for k, v in c["soulseek"].items() if not k.startswith("share")}
+        if login(new) != login(old) and not self.busy():
             asyncio.run_coroutine_threadsafe(self._close_client(), self.loop)
+        self._shares_changed()   # sharing changes apply straight away, without logging in again
         self.loop.call_soon_threadsafe(self._ensure_workers)
 
     def snapshot(self):
@@ -1168,7 +1234,7 @@ class Engine:
             for jj in jobs:
                 jj["line"] = pos.get(jj["id"]) or 0
             return {"jobs": jobs, "client": dict(self.client_info), "parallel": self.parallel(),
-                    "network": {"mobile": self.on_mobile, "waiting": self.downloads_blocked(), "reason": self.block_reason(),
+                    "network": {"mobile": self.on_mobile, "sharing": self.sharing_state(), "waiting": self.downloads_blocked(), "reason": self.block_reason(),
                                 "schedule": {"on": bool(self.cfg["search"].get("schedule_on")),
                                              "from": self.cfg["search"].get("schedule_from", 1), "to": self.cfg["search"].get("schedule_to", 7)}},
                     "storage": self.cfg["storage"]}
@@ -1701,12 +1767,7 @@ class Engine:
             sl = cfg["soulseek"]
             incoming = os.path.join(DATA_DIR, "incoming")
             os.makedirs(incoming, exist_ok=True)
-            shares = []
-            if sl.get("share_downloads", False):
-                from aioslsk.shares.model import DirectoryShareMode
-                with self.lock:
-                    dirs = [d for d in (self.library.root, self.library.pf_base) if os.path.isdir(d)]
-                shares = [SharedDirectorySettingEntry(path=d, share_mode=DirectoryShareMode.EVERYONE) for d in dirs]
+            shares = []   # shared folders are added once connected (see _apply_shares), so they can follow Wi-Fi
             try:
                 settings = Settings(
                     credentials=CredentialsSettings(username=sl["username"], password=sl["password"]),
@@ -1770,9 +1831,11 @@ class Engine:
                     self._changed()
                     await asyncio.sleep(wait)
             self.client = client
+            self._shared = {}
             with self.lock:
                 self.client_info = {"state": "connected", "error": None}
             self._changed()
+        await self._apply_shares()
 
     async def _close_client(self):
         async with self.client_lock:
@@ -1782,6 +1845,7 @@ class Engine:
                 except Exception:
                     pass
                 self.client = None
+                self._shared = {}
                 with self.lock:
                     self.client_info = {"state": "offline", "error": None}
                 self._changed()

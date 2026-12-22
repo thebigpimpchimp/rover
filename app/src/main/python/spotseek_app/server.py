@@ -108,6 +108,8 @@ def settings_out(c):
         "username": "" if c["soulseek"]["username"] in PLACEHOLDERS else c["soulseek"]["username"],
         "password": "" if c["soulseek"]["password"] in PLACEHOLDERS else c["soulseek"]["password"],
         "share_downloads": bool(c["soulseek"].get("share_downloads", False)),
+        "share_wifi_only": bool(c["soulseek"].get("share_wifi_only", False)),
+        "share_dirs": [str(d) for d in c["soulseek"].get("share_dirs", [])],
         "playlist_folders": c["playlist_folders"],
         "storage": c["storage"],
         "quality": c["quality"],
@@ -130,6 +132,10 @@ def settings_in(data):
             c[section][field] = str(data[key]).strip()
     if "share_downloads" in data:
         c["soulseek"]["share_downloads"] = bool(data["share_downloads"])
+    if "share_wifi_only" in data:
+        c["soulseek"]["share_wifi_only"] = bool(data["share_wifi_only"])
+    if isinstance(data.get("share_dirs"), list):
+        c["soulseek"]["share_dirs"] = list(dict.fromkeys(str(d).strip() for d in data["share_dirs"] if str(d).strip()))
     if "wifi_only" in (data.get("search") or {}):
         c["search"]["wifi_only"] = bool(data["search"]["wifi_only"])
     sc = (data.get("search") or {}).get("schedule")
@@ -147,7 +153,7 @@ def settings_in(data):
         c["playlist_folders"]["path"] = pf["path"].strip()
     ints = {"min_bitrate", "min_bit_depth", "max_bit_depth", "min_sample_rate",
             "max_sample_rate", "duration_tolerance", "min_size", "wait_seconds",
-            "max_attempts_per_track", "parallel_downloads", "min_speed", "flex_min_speed"}
+            "max_attempts_per_track", "parallel_downloads", "min_speed", "flex_min_speed", "min_kbps"}
     for section in ("quality", "album_art", "search"):
         for k, v in (data.get(section) or {}).items():
             if k not in c[section] or k.startswith("schedule"):

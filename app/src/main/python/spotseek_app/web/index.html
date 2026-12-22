@@ -37,24 +37,25 @@
   body.app header { padding-top: calc(var(--sat) + 1px); }
   header h1 { margin: 0; font-size: 22px; letter-spacing: -.5px; flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
   header h1 span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  header h1 .dot { width: 30px; height: 30px; border-radius: 8px; flex: none; display: block; }
+  header h1 .dot { width: 30px; height: 30px; border-radius: 5px; flex: none; display: block; }
   /* header graphic: the rover heading right along a short dotted trail */
   header h1 .dot.rover-mark { width: 140px; height: 30px; border-radius: 0; overflow: visible; }
   .rover-mark #roverWave circle { fill: #ff8a5c; }
   .rover-mark .fade { mask: url(#trailFade); }
   .rover-mark .body { transform-origin: 0 0; }
 
-  .icon-btn { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--card); flex: none; }
+  .icon-btn { width: 40px; height: 40px; border-radius: 7px; display: grid; place-items: center; background: var(--card); flex: none; }
+  #settingsBtn { background: none; }   /* top-right settings: just the icon */
   svg.i { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
   main { padding: 0 16px calc(var(--nav) + var(--player) + 90px + var(--sab)); max-width: 720px; margin: 0 auto; }
 
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px;
-    padding: 0 20px; border-radius: 14px; font-weight: 600; background: var(--card2); }
+    padding: 0 20px; border-radius: 8.5px; font-weight: 600; background: var(--card2); }
   .btn.primary { background: var(--accent); color: #1a0e08; }
   .btn.danger { background: #2a1717; color: var(--bad); }
   .btn.block { width: 100%; }
-  .btn.sm { height: 38px; padding: 0 14px; border-radius: 11px; font-size: 14px; }
+  .btn.sm { height: 38px; padding: 0 14px; border-radius: 6.5px; font-size: 14px; }
   .btn:active { transform: scale(.98); }
 
   .card { background: var(--card); border-radius: var(--r); padding: 18px; margin-bottom: 14px; }
@@ -63,7 +64,7 @@
   .hero p { margin: 0 0 20px; color: var(--dim); }
   .err { color: var(--bad); margin-top: 12px; font-size: 14px; }
   .client-err.note { background: var(--card); color: var(--dim); }
-  .client-err { background: #2a1717; color: var(--bad); border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; font-size: 14px; }
+  .client-err { background: #2a1717; color: var(--bad); border-radius: 7px; padding: 12px 14px; margin-bottom: 14px; font-size: 14px; }
 
   /* bottom nav */
   nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; background: var(--bg);
@@ -79,7 +80,7 @@
     padding: 0 6px 0 10px; overflow: hidden; }
   body.notabs .player { bottom: 0; height: calc(64px + var(--sab)); padding-bottom: var(--sab); }
   body.notabs .player .prog { bottom: var(--sab); }
-  .player img { width: 48px; height: 48px; border-radius: 9px; object-fit: cover; background: var(--card2); flex: none; }
+  .player img { width: 48px; height: 48px; border-radius: 5.5px; object-fit: cover; background: var(--card2); flex: none; }
   .player .t { flex: 1; min-width: 0; }
   .player .t b, .player .t span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .player .t span { font-size: 12.5px; color: var(--dim); }
@@ -89,7 +90,7 @@
   .player .pb.min svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   .now-btn { color: var(--accent); }
   .now-btn .bars { display: flex; gap: 2.5px; align-items: flex-end; height: 16px; }
-  .now-btn .bars i { width: 3px; background: currentColor; border-radius: 2px; height: 40%; }
+  .now-btn .bars i { width: 3px; background: currentColor; border-radius: 1px; height: 40%; }
   body.audio-on .now-btn .bars i { animation: eq 1s ease-in-out infinite; }
   .now-btn .bars i:nth-child(2) { animation-delay: -.4s !important; height: 80%; }
   .now-btn .bars i:nth-child(3) { animation-delay: -.7s !important; height: 60%; }
@@ -103,48 +104,48 @@
   /* banners */
   .banner { display: flex; align-items: center; gap: 12px; background: var(--card2); border-radius: var(--r);
     padding: 12px; margin-bottom: 10px; border: 1px solid var(--line); }
-  .banner img { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; background: var(--line); flex: none; }
+  .banner img { width: 48px; height: 48px; border-radius: 6px; object-fit: cover; background: var(--line); flex: none; }
   .banner .t { flex: 1; min-width: 0; }
   .banner .t b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .banner .x { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: var(--dim); font-size: 20px; flex: none; }
-  .mini-bar { height: 4px; background: var(--line); border-radius: 4px; margin-top: 6px; overflow: hidden; }
+  .banner .x { width: 32px; height: 32px; border-radius: 6px; display: grid; place-items: center; color: var(--dim); font-size: 20px; flex: none; }
+  .mini-bar { height: 4px; background: var(--line); border-radius: 2.5px; margin-top: 6px; overflow: hidden; }
   .mini-bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .4s; }
   .banners { margin-bottom: 6px; }
 
-  .search { display: flex; align-items: center; gap: 8px; background: var(--card); border-radius: 12px;
+  .search { display: flex; align-items: center; gap: 8px; background: var(--card); border-radius: 7px;
     padding: 0 14px; height: 46px; margin-bottom: 14px; }
   .search input { flex: 1; background: none; border: 0; outline: 0; min-width: 0; }
   .search svg.i { width: 18px; height: 18px; color: var(--dim); }
 
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
   .pl { text-align: left; }
-  .pl .cover { aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--card2); position: relative; }
+  .pl .cover { aspect-ratio: 1; border-radius: 8.5px; overflow: hidden; background: var(--card2); position: relative; }
   .pl .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .pl .cover .ph { position: absolute; inset: 0; display: grid; place-items: center; font-size: 40px; color: var(--dim); }
   .pl .badge { position: absolute; right: 8px; bottom: 8px; background: rgba(13,14,17,.85); color: var(--ok);
-    font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 20px; }
+    font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 12px; }
   .pl .name { font-weight: 600; margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pl .sub { font-size: 13px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .skeleton { background: linear-gradient(90deg, var(--card) 0, var(--card2) 50%, var(--card) 100%);
-    background-size: 200% 100%; animation: sh 1.2s infinite; border-radius: 14px; aspect-ratio: 1; }
+    background-size: 200% 100%; animation: sh 1.2s infinite; border-radius: 8.5px; aspect-ratio: 1; }
   @keyframes sh { to { background-position: -200% 0; } }
   .empty { text-align: center; color: var(--dim); padding: 40px 20px; }
 
   /* lists */
   .list { list-style: none; margin: 0; padding: 0; }
   .row-i { display: flex; align-items: center; gap: 12px; padding: 7px 0; content-visibility: auto; contain-intrinsic-size: 58px; }
-  .row-i .art, .row-i img { width: 46px; height: 46px; border-radius: 8px; object-fit: cover; background: var(--card2); flex: none; display: grid; place-items: center; color: var(--dim); }
+  .row-i .art, .row-i img { width: 46px; height: 46px; border-radius: 5px; object-fit: cover; background: var(--card2); flex: none; display: grid; place-items: center; color: var(--dim); }
   .row-i .t { flex: 1; min-width: 0; }
   .row-i .t b, .row-i .t span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .row-i .t b { font-weight: 500; }
   .row-i .t span { font-size: 13px; color: var(--dim); }
   .row-i.now .t b { color: var(--accent); }
-  .more { width: 38px; height: 38px; display: grid; place-items: center; color: var(--dim); flex: none; border-radius: 10px; }
+  .more { width: 38px; height: 38px; display: grid; place-items: center; color: var(--dim); flex: none; border-radius: 6px; }
   .row-i .t .tag { display: inline; }
-  .tag { font-size: 10.5px; font-weight: 700; letter-spacing: .4px; padding: 2px 6px; border-radius: 6px; background: var(--card2); color: var(--dim); margin-left: 6px; vertical-align: 1px; }
+  .tag { font-size: 10.5px; font-weight: 700; letter-spacing: .4px; padding: 2px 6px; border-radius: 3.5px; background: var(--card2); color: var(--dim); margin-left: 6px; vertical-align: 1px; }
   .tag.ll { color: var(--ok); }
   .qt { display: inline-flex; justify-content: center; align-items: center; gap: 4px; flex: none; box-sizing: border-box;
-    width: var(--qtw, 86px); height: 16px; margin-left: 8px; padding: 0 5px; border-radius: 4px;
+    width: var(--qtw, 86px); height: 16px; margin-left: 8px; padding: 0 5px; border-radius: 2.5px;
     font-size: 8.5px; font-weight: 800; letter-spacing: .2px; line-height: 1; color: var(--qc); font-variant-numeric: tabular-nums;
     background: color-mix(in srgb, var(--qc) 17%, #16181d); white-space: nowrap; overflow: hidden; }
   .qt > span { white-space: nowrap; }
@@ -154,11 +155,11 @@
   .qt i { display: none; }
   .qt > span + i + span, .qt > i + span { border-left: 1px solid color-mix(in srgb, currentColor 55%, transparent); padding-left: 4px; line-height: 9px; }
   .qt.hires { --qc: #FFD43B; } .qt.lossless { --qc: #FF9E45; } .qt.high { --qc: #63D2FF; } .qt.low { --qc: #C3C8D2; }
-  .auto-row { display: flex; align-items: center; gap: 12px; width: 100%; margin: 2px 0 16px; padding: 12px 14px; border-radius: 14px;
+  .auto-row { display: flex; align-items: center; gap: 12px; width: 100%; margin: 2px 0 16px; padding: 12px 14px; border-radius: 8.5px;
     background: var(--card); color: var(--text); font-size: 15px; font-weight: 600; text-align: left; }
   .auto-row svg.i { width: 18px; height: 18px; color: var(--dim); flex: none; }
   .auto-row .grow { flex: 1; }
-  .mini-sw { position: relative; flex: none; width: 38px; height: 22px; border-radius: 11px; background: var(--card2); transition: background .2s; }
+  .mini-sw { position: relative; flex: none; width: 38px; height: 22px; border-radius: 6.5px; background: var(--card2); transition: background .2s; }
   .mini-sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #c9ccd3; transition: transform .2s, background .2s; }
   .auto-row.on svg.i { color: var(--accent); }
   .auto-row.on .mini-sw { background: var(--accent); }
@@ -169,25 +170,30 @@
   .store-top { display: flex; align-items: baseline; gap: 10px; }
   .store-top b { font-size: 24px; letter-spacing: -.4px; }
   .store-top span { color: var(--dim); font-size: 14px; }
-  .store-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--card2); margin: 12px 0 10px; }
+  .store-bar { display: flex; height: 8px; border-radius: 2.5px; overflow: hidden; background: var(--card2); margin: 12px 0 10px; }
   .store-bar span { display: block; height: 100%; }
   #fStoreBarMusic { background: var(--accent); }
   #fStoreBarOther { background: #5b6170; }
   .store-key { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--dim); }
   .store-key span { display: inline-flex; align-items: center; gap: 6px; }
   .store-key em { font-style: normal; }
-  .store-key i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+  .store-key i { width: 8px; height: 8px; border-radius: 1px; display: inline-block; }
   .k-music { background: var(--accent); } .k-other { background: #5b6170; } .k-free { background: var(--card2); border: 1px solid #3a3f4a; }
   body:not(.app) .app-only { display: none !important; }
   #acMenu button.on { color: var(--accent); }
-  .qt.wide, .qt.kb { width: var(--qtw, 86px); }
+  .qt.wide { width: var(--qtw, 86px); }
   .qt.big.wide { width: 112px; }
-  .qt.big { width: 86px; height: 21px; gap: 7px; font-size: 10.5px; letter-spacing: .5px; padding: 0 6px; border-radius: 5px; margin-left: 0; }
+  /* bitrate tags only: a little more room at both ends */
+  .qt.kb { width: var(--qtwk, var(--qtw, 86px)); padding: 0 6px; }
+  .qt.big.kb { width: auto; min-width: 112px; padding: 0 7px; gap: 5px; }
+  /* song rows: the tag sits about 45% closer to the ⋮ button (21 px → 12 px to the dots) */
+  .qt:not(.big) + .more { margin-left: -9px; }
+  .qt.big { width: 86px; height: 21px; gap: 7px; font-size: 10.5px; letter-spacing: .5px; padding: 0 6px; border-radius: 3px; margin-left: 0; }
   .qt.big > i + span { padding-left: 7px; line-height: 11px; }
   .trk.pop .t b .tag { display: inline-block; width: auto; margin: 0 0 0 6px; padding: 1px 5px; font-size: 9.5px; }
 
-  .seg { display: flex; background: var(--card2); border-radius: 12px; padding: 4px; gap: 4px; }
-  .seg button { flex: 1; min-height: 38px; border-radius: 9px; font-size: 14px; color: var(--dim); padding: 4px 6px; }
+  .seg { display: flex; background: var(--card2); border-radius: 7px; padding: 4px; gap: 4px; }
+  .seg button { flex: 1; min-height: 38px; border-radius: 5.5px; font-size: 14px; color: var(--dim); padding: 4px 6px; }
   .seg button.on { background: var(--accent); color: #1a0e08; font-weight: 600; }
   .seg.top { margin-bottom: 14px; }
   /* library pages sit side by side and slide like Android's own swipe tabs */
@@ -196,33 +202,33 @@
   #libStrip.anim { transition: transform var(--dur, 240ms) cubic-bezier(.17, .84, .3, 1); }
   .lpage { flex: 0 0 100%; min-width: 0; padding: 0 16px; box-sizing: border-box; min-height: 50vh; }
   .lpage > .toolbar:first-child { margin-top: 0; }
-  .sortdd { display: inline-flex; align-items: center; gap: 3px; height: 34px; padding: 0 4px 0 8px; font-size: 14px; font-weight: 600; color: var(--text); border-radius: 9px; }
+  .sortdd { display: inline-flex; align-items: center; gap: 3px; height: 34px; padding: 0 4px 0 8px; font-size: 14px; font-weight: 600; color: var(--text); border-radius: 5.5px; }
   .sortdd::after { content: ""; width: 7px; height: 7px; margin: -3px 4px 0 5px; border-right: 1.8px solid var(--dim); border-bottom: 1.8px solid var(--dim); transform: rotate(45deg); }
   .sortdd:active { background: var(--card2); }
-  #ddMenu { position: fixed; z-index: 45; min-width: 230px; background: #1d2026; border: 1px solid rgba(255,255,255,.08); border-radius: 14px;
+  #ddMenu { position: fixed; z-index: 45; min-width: 230px; background: #1d2026; border: 1px solid rgba(255,255,255,.08); border-radius: 8.5px;
     box-shadow: 0 12px 36px rgba(0,0,0,.5); padding: 6px; opacity: 0; transform: translateY(-6px) scale(.98); transform-origin: top right;
     transition: opacity .14s, transform .14s; pointer-events: none; }
   #ddMenu.on { opacity: 1; transform: none; pointer-events: auto; }
-  #ddMenu button { display: flex; align-items: center; gap: 10px; width: 100%; height: 42px; padding: 0 10px; border-radius: 9px; font-size: 14.5px; text-align: left; color: var(--text); }
+  #ddMenu button { display: flex; align-items: center; gap: 10px; width: 100%; height: 42px; padding: 0 10px; border-radius: 5.5px; font-size: 14.5px; text-align: left; color: var(--text); }
   #ddMenu button:active { background: var(--card2); }
   #ddMenu button .ck { width: 16px; color: var(--accent); font-weight: 700; }
   #ddMenu button.on { color: var(--accent); font-weight: 600; }
   #ddMenu .def, #ddMenu .mkdef { margin-left: auto; padding-left: 14px; font-size: 11.5px; font-weight: 500; color: var(--dim); }
-  #ddMenu .def { padding: 1px 7px; border: 1px solid var(--line); border-radius: 7px; margin-left: auto; }
+  #ddMenu .def { padding: 1px 7px; border: 1px solid var(--line); border-radius: 4px; margin-left: auto; }
   #ddMenu .mkdef { opacity: .8; padding: 8px 0 8px 14px; }
   #ddScrim { position: fixed; inset: 0; z-index: 44; display: none; } #ddScrim.on { display: block; }
   #libSeg { position: relative; }
   #libSeg button { position: relative; z-index: 1; transition: color .15s; }
   #libSeg button.on { background: none; }
-  #libSeg .seg-ind { position: absolute; top: 4px; bottom: 4px; left: 0; border-radius: 9px; background: var(--accent); will-change: transform, width; }
+  #libSeg .seg-ind { position: absolute; top: 4px; bottom: 4px; left: 0; border-radius: 5.5px; background: var(--accent); will-change: transform, width; }
   #libSeg .seg-ind.anim { transition: transform var(--dur, 240ms) cubic-bezier(.17, .84, .3, 1), width var(--dur, 240ms) cubic-bezier(.17, .84, .3, 1); }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  .chip { height: 36px; padding: 0 14px; border-radius: 20px; background: var(--card2); color: var(--dim); font-weight: 600; font-size: 14px; border: 1px solid var(--line); }
+  .chip { height: 36px; padding: 0 14px; border-radius: 12px; background: var(--card2); color: var(--dim); font-weight: 600; font-size: 14px; border: 1px solid var(--line); }
   .chip.on { background: rgba(255,138,92,.15); color: var(--accent); border-color: var(--accent); }
   .toolbar { display: flex; gap: 8px; align-items: center; margin: -4px 0 10px; }
   .toolbar .grow { flex: 1; }
   /* information, not a button: same height as the buttons, but no fill, faint outline, dimmer text, no tap feedback */
-  .count-chip { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px; border-radius: 11px;
+  .count-chip { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px; border-radius: 6.5px;
     border: 1px solid rgba(255,255,255,.1); color: var(--dim); font-size: 13.5px; font-weight: 500; white-space: nowrap;
     cursor: default; user-select: none; -webkit-tap-highlight-color: transparent; pointer-events: none; }
   /* equal gaps everywhere; Play takes up whatever room is left, so it shrinks as the song count gets longer */
@@ -235,7 +241,7 @@
   @media (max-width: 345px) { .pv-bar { gap: 6px; } .pv-bar .count-chip { padding: 0 10px; } }
   .pv-bar.c2 .lbl { display: none; }
   /* library playlists: four layouts, switched by the small button beside New playlist */
-  .lay-btn { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; color: var(--dim); margin-right: 2px; }
+  .lay-btn { width: 34px; height: 34px; border-radius: 5.5px; display: grid; place-items: center; color: var(--dim); margin-right: 2px; }
   .lay-btn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.05; stroke-linejoin: round; }
   .lay-btn:active { background: var(--card2); }
   .lay-btn.tb-icon { color: var(--text); }
@@ -247,14 +253,14 @@
   .pl-lay .col img { width: 100% !important; height: 100% !important; border-radius: 0 !important; object-fit: cover; }
   .pl-lay .col.n1 { grid-template-columns: 1fr; grid-template-rows: 1fr; }
   .pl-lay.l-big .row-i { padding: 9px 0; contain-intrinsic-size: 82px; }
-  .pl-lay.l-big .row-i .art, .pl-lay.l-big .row-i > .art img { width: 68px; height: 68px; border-radius: 10px; }
+  .pl-lay.l-big .row-i .art, .pl-lay.l-big .row-i > .art img { width: 68px; height: 68px; border-radius: 6px; }
   .pl-lay.l-big .t b { font-size: 16px; }
   .pl-lay.g2, .pl-lay.g3 { display: grid; gap: 16px 12px; }
   .pl-lay.g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pl-lay.g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; }
   .pl-lay.g2 .row-i, .pl-lay.g3 .row-i { display: block; padding: 0; contain-intrinsic-size: auto; min-width: 0; }
-  .pl-lay.g2 .row-i .art, .pl-lay.g3 .row-i .art, .pl-lay.g2 .row-i > .art img, .pl-lay.g3 .row-i > .art img { width: 100%; height: auto; aspect-ratio: 1; border-radius: 12px; }
-  .pl-lay.g3 .row-i .art { border-radius: 10px; }
+  .pl-lay.g2 .row-i .art, .pl-lay.g3 .row-i .art, .pl-lay.g2 .row-i > .art img, .pl-lay.g3 .row-i > .art img { width: 100%; height: auto; aspect-ratio: 1; border-radius: 7px; }
+  .pl-lay.g3 .row-i .art { border-radius: 6px; }
   .pl-lay.g2 .row-i .art svg { width: 34%; height: 34%; } .pl-lay.g3 .row-i .art svg { width: 36%; height: 36%; }
   .pl-lay.g2 .t, .pl-lay.g3 .t { margin-top: 8px; }
   .pl-lay.g2 .t b, .pl-lay.g3 .t b { display: block; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -262,11 +268,11 @@
   .pl-lay.g2 .row-i > .muted, .pl-lay.g3 .row-i > .muted { display: none; }
   .album-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
   .album-card { text-align: left; min-width: 0; }
-  .album-card .cv { aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--card2); display: grid; place-items: center; color: var(--dim); }
+  .album-card .cv { aspect-ratio: 1; border-radius: 7px; overflow: hidden; background: var(--card2); display: grid; place-items: center; color: var(--dim); }
   .album-card .cv img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .album-card b { display: block; margin-top: 8px; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .album-card span { display: block; font-size: 12.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .miss-card { background: var(--card); border-radius: 16px; padding: 14px; margin: 6px 0 14px; }
+  .miss-card { background: var(--card); border-radius: 9.5px; padding: 14px; margin: 6px 0 14px; }
   .miss-card .hd { display: flex; align-items: baseline; gap: 8px; }
   .miss-card .hd b { font-size: 15px; } .miss-card .hd span { color: var(--dim); font-size: 13px; }
   .miss-card .btn { margin-top: 12px; }
@@ -276,26 +282,26 @@
   .miss-card li .tt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); opacity: .7; }
   .miss-card li .d { flex: none; font-variant-numeric: tabular-nums; }
   .whole { color: var(--ok); font-size: 13.5px; text-align: center; margin: 4px 0 12px; }
-  .sched-note { display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: 14px; padding: 12px 14px; margin: 0 0 12px; }
+  .sched-note { display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: 8.5px; padding: 12px 14px; margin: 0 0 12px; }
   .sched-note > div { flex: 1; min-width: 0; font-size: 13.5px; color: var(--dim); line-height: 1.4; }
   .sched-note b { display: block; color: var(--text); font-size: 14.5px; margin-bottom: 2px; }
   .sched-note b::before { content: "◷ "; color: var(--accent); }
   .sched-note .btn { flex: none; }
   .sched-times { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
-  .sched-times select { flex: 1; height: 44px; border-radius: 12px; background: var(--card2); color: var(--text); border: 1px solid rgba(255,255,255,.08); padding: 0 12px; font-size: 15px; }
+  .sched-times select { flex: 1; height: 44px; border-radius: 7px; background: var(--card2); color: var(--text); border: 1px solid rgba(255,255,255,.08); padding: 0 12px; font-size: 15px; }
   .count-chip svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
 
   /* sheets */
   .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 34; opacity: 0; pointer-events: none; transition: opacity .2s; }
   .scrim.on { opacity: 1; pointer-events: auto; }
-  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 35;   /* above the full-screen player (30) */ background: var(--card); border-radius: 22px 22px 0 0;
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 35;   /* above the full-screen player (30) */ background: var(--card); border-radius: 13px 13px 0 0;
     padding: 10px 20px calc(22px + var(--sab)); transform: translateY(105%); transition: transform .25s ease;
     max-width: 720px; margin: 0 auto; max-height: 88vh; display: flex; flex-direction: column; }
   .sheet:not(.on) { visibility: hidden; transition: transform .25s ease, visibility 0s .25s; }
   .sheet.on { transform: none; }
-  .grab { width: 40px; height: 4px; background: var(--line); border-radius: 4px; margin: 0 auto 16px; flex: none; }
+  .grab { width: 40px; height: 4px; background: var(--line); border-radius: 2.5px; margin: 0 auto 16px; flex: none; }
   .sheet-head { display: flex; gap: 14px; align-items: center; margin-bottom: 16px; }
-  .sheet-head img { width: 72px; height: 72px; border-radius: 12px; object-fit: cover; background: var(--card2); flex: none; }
+  .sheet-head img { width: 72px; height: 72px; border-radius: 7px; object-fit: cover; background: var(--card2); flex: none; }
   .sheet-head h3 { margin: 0 0 4px; font-size: 18px; }
   .sheet h3.title { margin: 0 0 12px; font-size: 17px; }
   .sheet .scroll { overflow-y: auto; flex: 1; margin: 0 -20px; padding: 0 20px; }
@@ -312,26 +318,26 @@
   .row .lbl small { display: block; color: var(--dim); font-size: 13px; }
   .switch { position: relative; width: 50px; height: 30px; flex: none; }
   .switch input { opacity: 0; width: 0; height: 0; }
-  .switch span { position: absolute; inset: 0; background: var(--line); border-radius: 30px; transition: .2s; }
+  .switch span { position: absolute; inset: 0; background: var(--line); border-radius: 18px; transition: .2s; }
   .switch span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: .2s; }
   .switch input:checked + span { background: var(--accent); }
   .switch input:checked + span::after { transform: translateX(20px); }
 
   /* job view */
   .job-head { display: flex; gap: 14px; align-items: center; margin: 2px 0 14px; }
-  .job-head img { width: 72px; height: 72px; border-radius: 12px; object-fit: cover; background: var(--card2); flex: none; }
+  .job-head img { width: 72px; height: 72px; border-radius: 7px; object-fit: cover; background: var(--card2); flex: none; }
   .job-head h2 { margin: 0 0 4px; font-size: 19px; line-height: 1.2; }
-  .job-head .btn.stop { height: 38px; padding: 0 16px; border-radius: 11px; }
+  .job-head .btn.stop { height: 38px; padding: 0 16px; border-radius: 6.5px; }
   .job-actions { display: flex; gap: 10px; margin: -4px 0 14px; }
   .phase { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--dim); }
   .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pu 1.2s infinite; }
   @keyframes pu { 50% { opacity: .3; } }
-  .bigbar { height: 8px; background: var(--card2); border-radius: 8px; overflow: hidden; display: flex; }
+  .bigbar { height: 8px; background: var(--card2); border-radius: 5px; overflow: hidden; display: flex; }
   .bigbar .ok { background: var(--ok); transition: width .4s; }
   .bigbar .bad { background: var(--bad); transition: width .4s; }
   .summary { font-size: 13.5px; color: var(--dim); margin: 8px 2px 12px; }
   .summary b { color: var(--text); font-weight: 600; }
-  .live { background: var(--card); border-radius: 12px; margin-bottom: 12px; }
+  .live { background: var(--card); border-radius: 7px; margin-bottom: 12px; }
   .live > button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; font-size: 14px; font-weight: 600; }
   .live > button .grow { flex: 1; text-align: left; }
   .live > button svg.i { width: 18px; height: 18px; color: var(--dim); transition: transform .2s; }
@@ -352,20 +358,20 @@
   .linkish { color: var(--accent); font: inherit; font-weight: 600; padding: 0; }
   #acMenu .srt .def, #acMenu .srt .mkdef { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--dim); }
   #acMenu .srt .mkdef { padding: 6px 2px 6px 12px; opacity: .75; }
-  #acMenu .srt .def { padding: 2px 8px; border: 1px solid var(--line); border-radius: 8px; }
+  #acMenu .srt .def { padding: 2px 8px; border: 1px solid var(--line); border-radius: 5px; }
   .off-soon { opacity: .45; } .off-soon .switch { pointer-events: none; }
-  .soon-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border: 1px solid var(--line); border-radius: 7px; font-size: 11px; font-weight: 500; color: var(--dim); vertical-align: 2px; }
+  .soon-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border: 1px solid var(--line); border-radius: 4px; font-size: 11px; font-weight: 500; color: var(--dim); vertical-align: 2px; }
   .rt-now { width: 44px; height: 44px; margin: -9px -9px -7px -8px; display: grid; place-items: center; border-radius: 50%; }
   .rt-now:active { background: var(--card2); }
   .rt-now svg { width: 22px; height: 22px; fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
   .rt-now.spin svg { animation: rtspin .7s linear infinite; }
   @keyframes rtspin { to { transform: rotate(360deg); } }
-  .rt { height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid var(--line); background: var(--card2);
+  .rt { height: 30px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--card2);
     color: var(--text); font: 600 12.5px/1 inherit; font-family: inherit; white-space: nowrap; }
   .rt.flex { border-color: color-mix(in srgb, var(--accent) 55%, transparent); color: var(--accent); }
   .rank { list-style: none; margin: 0; padding: 0; position: relative; }
   .rank li { display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 4px 0 14px; margin-bottom: 8px;
-    background: var(--card2); border-radius: 13px; font-weight: 600; font-size: 15px; transition: transform .15s ease; touch-action: pan-y; }
+    background: var(--card2); border-radius: 8px; font-weight: 600; font-size: 15px; transition: transform .15s ease; touch-action: pan-y; }
   .rank li.dragging { transition: none; z-index: 2; box-shadow: 0 8px 24px rgba(0,0,0,.45); background: #2b2f38; }
   .rank li .n { width: 18px; color: var(--dim); font-variant-numeric: tabular-nums; font-size: 13.5px; }
   .rank li .grow { flex: 1; }
@@ -389,16 +395,26 @@
 
   /* settings */
   .sec-title { font-size: 13px; text-transform: uppercase; letter-spacing: .8px; color: var(--dim); margin: 22px 4px 8px; display: flex; align-items: center; gap: 8px; }
-  .opt { font-size: 10.5px; letter-spacing: .6px; background: rgba(143,180,255,.15); color: #8fb4ff; border: 1px solid rgba(143,180,255,.4); padding: 2px 7px; border-radius: 6px; }
+  .opt { font-size: 10.5px; letter-spacing: .6px; background: rgba(143,180,255,.15); color: #8fb4ff; border: 1px solid rgba(143,180,255,.4); padding: 2px 7px; border-radius: 3.5px; }
   .field { margin-bottom: 14px; }
   .field > label { display: block; font-size: 13px; color: var(--dim); margin-bottom: 6px; }
   .field input[type=text], .field input[type=password] { width: 100%; height: 46px; background: var(--card2); border: 1px solid var(--line);
-    border-radius: 12px; padding: 0 14px; outline: 0; }
+    border-radius: 7px; padding: 0 14px; outline: 0; }
   .field input:focus { border-color: var(--accent); }
   .pick { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; background: var(--card2); border: 1px solid var(--line);
-    border-radius: 12px; padding: 8px 12px; text-align: left; }
+    border-radius: 7px; padding: 8px 12px; text-align: left; }
   .pick .grow { flex: 1; min-width: 0; font-size: 14px; word-break: break-all; }
   .pick svg.i { color: var(--accent2); }
+  .share-dirs { display: grid; gap: 8px; }
+  .share-dir { min-height: 46px; cursor: default; }
+  .share-x { flex: none; width: 30px; height: 30px; margin-right: -6px; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 20px; line-height: 1; }
+  .share-x:active { background: var(--line); }
+  .share-add { margin-top: 10px; }
+  .share-q { margin: 4px 0 12px; color: var(--dim); font-size: 14px; line-height: 1.45; }
+  .share-warn { margin-bottom: 12px; padding: 12px 14px; border-radius: 7px; font-size: 13.5px; line-height: 1.45;
+    color: #FFD9A8; background: color-mix(in srgb, #FF9E45 14%, transparent); border: 1px solid color-mix(in srgb, #FF9E45 35%, transparent); }
+  .share-warn b { color: #FFE7C7; }
+  #shareSheet .crumb { margin-bottom: 14px; }
   .help { font-size: 13px; color: var(--dim); margin: 6px 2px 0; }
   .help a { color: var(--accent2); }
   input[type=range] { width: 100%; accent-color: var(--accent); }
@@ -426,9 +442,9 @@
   @keyframes mq { 0%, 18% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
   @media (prefers-reduced-motion: reduce) { .fp-top .from-name.run .mq { animation: none; } .fp-top .from-name.run { text-overflow: ellipsis; } }
   .fp-top .lbl { max-width: 100%; min-width: 0; text-align: center; font-size: 12px; letter-spacing: .8px; text-transform: uppercase; color: rgba(255,255,255,.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .fp-top button { width: 38px; height: 40px; display: grid; place-items: center; border-radius: 12px; }
+  .fp-top button { width: 38px; height: 40px; display: grid; place-items: center; border-radius: 7px; }
   .fp-art { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 16px 0; }
-  .fp-art img { width: 100%; max-width: 420px; aspect-ratio: 1; max-height: 100%; object-fit: cover; border-radius: 12px; box-shadow: 0 20px 50px rgba(0,0,0,.5); background: var(--card2); }
+  .fp-art img { width: 100%; max-width: 420px; aspect-ratio: 1; max-height: 100%; object-fit: cover; border-radius: 7px; box-shadow: 0 20px 50px rgba(0,0,0,.5); background: var(--card2); }
   .fp-meta { flex: none; display: flex; align-items: center; gap: 12px; }
   .fp-meta .t { flex: 1; min-width: 0; }
   .fp-meta h2 { margin: 0; font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -448,27 +464,28 @@
   .fp-sub { flex: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; color: rgba(255,255,255,.6); font-size: 13px; }
   /* quality: colour-coded badge (Tidal-style) + one line of detail that scrolls when it doesn't fit */
   .fp-qual { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; color: rgba(255,255,255,.75); min-height: 28px; }
-  .qbadge { flex: none; font-size: 10.5px; font-weight: 800; letter-spacing: .7px; padding: 3px 7px; border-radius: 5px;
+  .qbadge { flex: none; font-size: 10.5px; font-weight: 800; letter-spacing: .7px; padding: 3px 7px; border-radius: 3px;
     color: var(--qc); background: color-mix(in srgb, var(--qc) 16%, transparent); border: 1px solid color-mix(in srgb, var(--qc) 55%, transparent); }
   .qbadge.hires { --qc: #F5C542; } .qbadge.lossless { --qc: #FF8A3D; } .qbadge.high { --qc: #5CC8FF; } .qbadge.low { --qc: #A7ADB8; }
-  .qbp { flex: none; box-sizing: border-box; height: 21px; display: inline-flex; align-items: center; font-size: 10.5px; font-weight: 800; letter-spacing: .5px; padding: 0 7px; border-radius: 5px; }
+  .qbp { flex: none; box-sizing: border-box; height: 21px; display: inline-flex; align-items: center; font-size: 10.5px; font-weight: 800; letter-spacing: .5px; padding: 0 7px; border-radius: 3px; }
   .qbp.yes { color: #3DDC84; background: rgba(61,220,132,.14); border: 1px solid rgba(61,220,132,.5); }
   .qbp.off { visibility: hidden; }
   .qbp.dev { color: rgba(255,255,255,.72); border: 1px solid rgba(255,255,255,.24); background: rgba(255,255,255,.04); }
   .fp-qual .qline { color: #fff; font-weight: 600; font-size: 15px; text-align: center; mask-image: none; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
   /* three columns: tag on the left, badge on the right, the value centred on the whole row */
-  .fp-qual { --pillw: 106px; display: grid; grid-template-columns: minmax(var(--pillw), 1fr) auto minmax(var(--pillw), 1fr); align-items: center; gap: 10px; }
+  .fp-qual { --pillw: 106px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }   /* text centred between the two tags: equal gaps either side */
   @media (max-width: 370px) { .fp-qual { --pillw: 88px; gap: 8px; } .fp-qual .qt.big, .fp-qual .qbp { font-size: 9px !important; letter-spacing: .3px !important; } .fp-qual .qt.big { gap: 5px; } }
   .fp-qual #fpBadge { justify-self: start; }
   .fp-qual #fpBP { justify-self: end; }
   .fp-qual .qline { flex: none; font-size: 15px; overflow: visible; }
   /* tag and status badge exactly the same size, so the value in the middle has equal space both sides */
   .fp-qual .qt.big, .fp-qual .qt.big.wide, .fp-qual .qbp { width: var(--pillw); justify-content: center; padding: 0 4px; }
+  .fp-qual .qt.big.kb { width: auto; min-width: var(--pillw); padding: 0 7px; gap: 5px; }
   .qline { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; mask-image: linear-gradient(90deg, transparent, #000 6px, #000 calc(100% - 14px), transparent); }
   .qline span { display: inline-block; padding-left: 6px; }
   .qline.roll span { animation: qroll var(--qd, 12s) linear infinite; }
   @keyframes qroll { 0%, 12% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
-  .fp-q { position: absolute; left: 0; right: 0; bottom: 0; top: 30%; background: #17191e; border-radius: 22px 22px 0 0; z-index: 2;
+  .fp-q { position: absolute; left: 0; right: 0; bottom: 0; top: 30%; background: #17191e; border-radius: 13px 13px 0 0; z-index: 2;
     transform: translateY(105%); transition: transform .25s ease; display: flex; flex-direction: column; padding: 14px 20px calc(16px + var(--sab)); }
   .fp-q.on { transform: none; }
   .fp-q h3 { margin: 0 0 10px; font-size: 16px; display: flex; align-items: center; }
@@ -478,7 +495,7 @@
   #fpQList li.row-i { position: relative; background: #17191e; transition: transform .18s ease; }
   #fpQList .qh { flex: none; width: 40px; height: 40px; margin-right: -8px; display: grid; place-items: center; color: var(--dim); touch-action: none; cursor: grab; }
   #fpQList .qh svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; fill: none; }
-  #fpQList li.dragging { transition: none; z-index: 3; background: #23262e; border-radius: 12px; box-shadow: 0 10px 28px rgba(0,0,0,.5); }
+  #fpQList li.dragging { transition: none; z-index: 3; background: #23262e; border-radius: 7px; box-shadow: 0 10px 28px rgba(0,0,0,.5); }
   #fpQList li.dragging .qh { color: var(--accent); cursor: grabbing; }
   .avatar { position: relative; width: 46px; height: 46px; border-radius: 50%; background: var(--card2); flex: none; display: grid; place-items: center; overflow: hidden; color: var(--dim); font-weight: 700; }
   .avatar img { width: 100%; height: 100%; object-fit: cover; }
@@ -491,16 +508,16 @@
   .hscroll { display: flex; gap: 14px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 4px; scrollbar-width: none; }
   .hscroll::-webkit-scrollbar { display: none; }
   .acard { flex: none; width: 140px; text-align: left; }
-  .acard img, .acard .ph { width: 140px; height: 140px; border-radius: 8px; object-fit: cover; background: var(--card2); display: grid; place-items: center; color: var(--dim); font-size: 36px; }
+  .acard img, .acard .ph { width: 140px; height: 140px; border-radius: 5px; object-fit: cover; background: var(--card2); display: grid; place-items: center; color: var(--dim); font-size: 36px; }
   .acard.round img, .acard.round .ph { border-radius: 50%; }
   .acard.round { text-align: center; }
   .acard b { display: block; margin-top: 8px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .acard span { display: block; font-size: 12.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .top-result { display: flex; align-items: center; gap: 16px; background: var(--card); border-radius: 12px; padding: 16px; width: 100%; text-align: left; }
+  .top-result { display: flex; align-items: center; gap: 16px; background: var(--card); border-radius: 7px; padding: 16px; width: 100%; text-align: left; }
   .top-result img, .top-result .ph { width: 92px; height: 92px; border-radius: 50%; object-fit: cover; background: var(--card2); flex: none; display: grid; place-items: center; font-size: 34px; color: var(--dim); }
   .top-result b { font-size: 22px; display: block; }
   .top-result span { font-size: 13px; color: var(--dim); }
-  .alist .row-i img { border-radius: 4px; }
+  .alist .row-i img { border-radius: 2.5px; }
   .s-hero { position: relative; margin: -14px -16px 6px; height: 300px; background: var(--card2) center/cover no-repeat; display: flex; align-items: flex-end; }
   .s-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 35%, var(--bg)); }
   .s-hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
@@ -508,7 +525,7 @@
   .s-hero h1 { position: relative; z-index: 1; margin: 0; padding: 0 16px 14px; font-size: 40px; letter-spacing: -1px; line-height: 1.05; }
   .s-sub { color: var(--dim); font-size: 13.5px; margin: 0 0 6px; }
   .al-head { text-align: center; padding-top: 4px; }
-  .al-head img { width: 62%; max-width: 280px; aspect-ratio: 1; object-fit: cover; border-radius: 6px; box-shadow: 0 16px 40px rgba(0,0,0,.55); background: var(--card2); }
+  .al-head img { width: 62%; max-width: 280px; aspect-ratio: 1; object-fit: cover; border-radius: 3.5px; box-shadow: 0 16px 40px rgba(0,0,0,.55); background: var(--card2); }
   .al-head h2 { margin: 18px 0 4px; font-size: 24px; letter-spacing: -.4px; text-align: left; }
   .al-meta { text-align: left; font-size: 13.5px; color: var(--dim); }
   .al-meta button { color: var(--text); font-weight: 600; font-size: 14px; }
@@ -524,20 +541,20 @@
   .trk .d { color: var(--dim); font-size: 13px; flex: none; font-variant-numeric: tabular-nums; }
 
   .pl-head { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 0 0 14px; }
-  .pl-cover { position: relative; width: 62%; max-width: 240px; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: var(--card2);
+  .pl-cover { position: relative; width: 62%; max-width: 240px; aspect-ratio: 1; border-radius: 5px; overflow: hidden; background: var(--card2);
     box-shadow: 0 14px 36px rgba(0,0,0,.5); display: grid; place-items: center; color: var(--dim); }
   .pl-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .pl-cover .mosaic { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; }
   .pl-cover .mosaic img { position: static; width: 100%; height: 100%; object-fit: cover; }
   .pl-cover svg.i { width: 64px; height: 64px; }
-  .art img.pc { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
+  .art img.pc { width: 100%; height: 100%; object-fit: cover; border-radius: 5px; }
 
   /* Liked Songs */
   .liked-cover, .pl .cover.liked-cover { background: linear-gradient(135deg, #4a2fd1, #8fb4ff); display: grid; place-items: center; }
   .liked-cover svg { width: 42%; height: 42%; fill: #fff; }
   .row-i .art.liked-cover { color: #fff; background: linear-gradient(135deg, #4a2fd1, #8fb4ff); } .row-i .art.liked-cover svg { stroke: none; }
   .liked-head { display: flex; align-items: center; gap: 16px; margin: 0 0 14px; }
-  .liked-head .liked-cover { width: 84px; height: 84px; border-radius: 10px; flex: none; }
+  .liked-head .liked-cover { width: 84px; height: 84px; border-radius: 6px; flex: none; }
   .liked-head h2 { margin: 0 0 4px; font-size: 24px; letter-spacing: -.4px; }
   .lk .check { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #4a4f59; flex: none; display: grid; place-items: center; }
   .lk.sel .check { background: var(--accent); border-color: var(--accent); }
@@ -553,13 +570,13 @@
 
   .toast { position: fixed; left: 50%; bottom: calc(var(--nav) + var(--player) + var(--sab) + 24px); transform: translate(-50%, 12px);
     background: rgba(32,35,42,.96); color: var(--text); border: 1px solid rgba(255,255,255,.08); box-shadow: 0 8px 28px rgba(0,0,0,.45);
-    padding: 12px 18px; border-radius: 14px; font-size: 14px; font-weight: 500; line-height: 1.45; letter-spacing: .1px;
+    padding: 12px 18px; border-radius: 8.5px; font-size: 14px; font-weight: 500; line-height: 1.45; letter-spacing: .1px;
     opacity: 0; transition: opacity .25s, transform .25s; z-index: 40; pointer-events: none; width: max-content; max-width: min(86vw, 420px); text-align: center; }
   @keyframes nowPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,107,61,0); } 40% { box-shadow: 0 0 0 6px rgba(255,107,61,.35); } }
   .now-btn.ping { animation: nowPulse 1s ease 2; }
   .toast.on { opacity: 1; transform: translate(-50%, 0); }
   .toast.act.on { pointer-events: auto; display: flex; align-items: center; gap: 14px; text-align: left; padding: 8px 8px 8px 16px; }
-  .toast.act button { flex: none; height: 36px; padding: 0 14px; border-radius: 10px; background: var(--accent); color: #1a0e08; font: 600 13.5px/1 inherit; font-family: inherit; }
+  .toast.act button { flex: none; height: 36px; padding: 0 14px; border-radius: 6px; background: var(--accent); color: #1a0e08; font: 600 13.5px/1 inherit; font-family: inherit; }
 </style>
 </head>
 <body>
@@ -616,7 +633,7 @@
     <div class="card hero">
       <h2>Rover's engine isn't answering</h2>
       <p id="offWhy">It may still be starting. Try again in a moment.</p>
-      <pre id="offErr" class="hidden" style="white-space:pre-wrap;word-break:break-word;text-align:left;font-size:12px;background:#0f1115;padding:10px;border-radius:10px;max-height:40vh;overflow:auto;user-select:text"></pre>
+      <pre id="offErr" class="hidden" style="white-space:pre-wrap;word-break:break-word;text-align:left;font-size:12px;background:#0f1115;padding:10px;border-radius:6px;max-height:40vh;overflow:auto;user-select:text"></pre>
       <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
         <button class="btn primary" onclick="location.reload()">Try again</button>
         <button class="btn" id="offRestart">Restart Rover</button>
@@ -865,6 +882,11 @@
         <div class="chips" id="fMin"></div>
       </div>
       <div class="field">
+        <label>Minimum bitrate <span class="range-val" id="fMinKbV"></span></label>
+        <input type="range" id="fMinKb" min="0" max="9" step="1">
+        <p class="help" id="fMinKbHelp"></p>
+      </div>
+      <div class="field">
         <label>Allowed formats</label>
         <div class="chips" id="fFormats"></div>
       </div>
@@ -903,7 +925,7 @@
         <p class="help" id="fBitPerfectInfo"></p>
         <div class="hidden" id="fBpErrWrap" style="margin-top:12px">
           <div class="lbl" style="font-size:13px;font-weight:600">Last bit-perfect problem</div>
-          <pre id="fBpErr" style="white-space:pre-wrap;word-break:break-word;font-size:11.5px;color:var(--dim);background:var(--card2);padding:10px;border-radius:10px;margin:6px 0 0;max-height:220px;overflow:auto"></pre>
+          <pre id="fBpErr" style="white-space:pre-wrap;word-break:break-word;font-size:11.5px;color:var(--dim);background:var(--card2);padding:10px;border-radius:6px;margin:6px 0 0;max-height:220px;overflow:auto"></pre>
         </div>
         </div>
       </div>
@@ -976,6 +998,18 @@
       <div class="row" style="padding-bottom:0">
         <div class="lbl">Share my downloads<small>Some Soulseek users only upload to people who share. Uses your upload data.</small></div>
         <label class="switch"><input type="checkbox" id="fShare"><span></span></label>
+      </div>
+      <div id="fShareMore" class="hidden">
+        <div class="row" style="padding-bottom:0">
+          <div class="lbl">Only share on Wi-Fi<small>Sharing pauses on mobile data and starts again when you're back on Wi-Fi.</small></div>
+          <label class="switch"><input type="checkbox" id="fShareWifi"><span></span></label>
+        </div>
+        <div class="field" style="margin:14px 0 0">
+          <label>Shared folders</label>
+          <div class="share-dirs" id="fShareDirs"></div>
+          <button class="btn sm share-add" id="fShareAdd">+ Add folder</button>
+          <p class="help" style="margin-bottom:0">Only these folders are shared, including the folders inside them. Your download folder is shared by default.</p>
+        </div>
       </div>
     </div>
 
@@ -1093,6 +1127,17 @@
     <button class="btn" id="fsNew" style="flex:none;white-space:nowrap"><svg class="i"><use href="#i-plus"/></svg>New folder</button>
     <button class="btn primary block" id="fsUse">Use this folder</button>
   </div>
+</div>
+
+<div class="sheet" id="shareSheet">
+  <div class="grab"></div>
+  <h3 class="title">Share this folder on Soulseek?</h3>
+  <p class="share-q">Soulseek is a file-sharing network, and some people only upload to others who share too. Sharing your music folder can help you find rare songs.</p>
+  <div class="share-warn"><b>Everything in this folder is shared</b>, including the folders inside it. Make sure it has nothing personal in it, like photos or documents.</div>
+  <div class="crumb" id="shareDirLbl"></div>
+  <button class="btn primary block" id="shareYes">Share on Wi-Fi only</button>
+  <button class="btn block" id="shareNo" style="margin-top:10px">Don't share</button>
+  <p class="help" style="text-align:center;margin-bottom:0">You can change this any time in Settings › Share my downloads.</p>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -1350,7 +1395,7 @@ async function openPreview(p) {
   $("ppInfo").textContent = `${t.length} songs, ${mins} min${saved ? ` · ${saved} downloaded` : ""}`;
   ppButtons();
   $("ppTracks").innerHTML = t.map((x, i) => `<div class="trk" data-i="${i}" style="cursor:${x.file ? "pointer" : "default"}"><span class="n">${i + 1}</span>
-    ${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy" style="width:42px;height:42px;border-radius:4px;object-fit:cover;flex:none">` : ""}
+    ${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy" style="width:42px;height:42px;border-radius:2.5px;object-fit:cover;flex:none">` : ""}
     <div class="t"><b>${esc(x.title)}</b><span>${esc(x.artists)}</span></div>
     ${x.file ? '<span class="ok">✓</span>' : ""}<span class="d">${fmtTime(x.duration)}</span></div>`).join("") || '<div class="empty">This playlist is empty.</div>';
 }
@@ -1550,7 +1595,7 @@ function renderPopular() {
       : busy ? '<div class="spin"></div>'
       : `<button class="more" data-dl="${i}" aria-label="Download ${esc(t.title)}"><svg class="i"><use href="#i-down"/></svg></button>`;
     return `<div class="trk pop" data-i="${i}" style="cursor:${t.file ? "pointer" : "default"}"><span class="n">${i + 1}</span>
-      ${t.image ? `<img src="${esc(t.image)}" alt="" style="width:42px;height:42px;border-radius:4px;object-fit:cover;flex:none">` : ""}
+      ${t.image ? `<img src="${esc(t.image)}" alt="" style="width:42px;height:42px;border-radius:2.5px;object-fit:cover;flex:none">` : ""}
       <div class="t"><b>${esc(t.title)}${t.explicit ? ' <span class="tag">E</span>' : ""}</b><span>${esc(t.album)} · ${fmtTime(t.duration)}</span></div>
       ${right}</div>`;
   }).join("");
@@ -2020,16 +2065,16 @@ function filteredSongs() {
   return s;
 }
 function qtag(tier, fmt, num, big) {
-  const cls = `${tier}${big ? " big" : ""}${/(Hz|kbps|-bit)$/.test(num || "") ? " wide" : ""}${!big && sortTags === "kbps" ? " kb" : ""}`;
+  const cls = `${tier}${big ? " big" : ""}${/(Hz|kbps|-bit)$/.test(num || "") ? " wide" : ""}${/kbps$/.test(num || "") ? " kb" : ""}`;
   return num ? `<span class="qt ${cls}"><span>${esc(fmt)}</span><i></i><span>${esc(num)}</span></span>`
     : `<span class="qt ${cls}"><span>${esc(fmt)}</span></span>`;
 }
-// what the number in the tag shows: bit depth / bitrate (default) or sample rate
+// what the number in the tag shows: bit depth / bitrate (default), bitrate for every song, or sample rate
 const khzNum = r => !r ? "" : r >= 1000 ? `${+(r / 1000).toFixed(1)} kHz` : `${r} Hz`;
 const tagPref = () => { try { return localStorage.getItem("tagNum") || "bits"; } catch { return "bits"; } };
 // the library sort wins over the Settings choice: sorted by sample rate → sample rate, by bitrate → bitrate
 let sortTags = null;   // "rate" | "kbps" | null, set while the library list is drawn
-const tagMode = () => sortTags || (tagPref() === "rate" ? "rate" : "bits");
+const tagMode = () => sortTags || (tagPref() === "rate" ? "rate" : tagPref() === "kbps" ? "kbps" : "bits");
 function listNum(s, ll) {
   const m = tagMode();
   if (m === "rate" && s.rate) return khzNum(s.rate);
@@ -2040,9 +2085,13 @@ function listNum(s, ll) {
 // every tag in a list gets the width of the longest tag in that list (all equal, no spare room at the ends)
 function fitTags(list) {
   const tags = [...list.querySelectorAll(".qt:not(.big)")]; if (!tags.length) return;
-  list.style.setProperty("--qtw", "max-content");
-  const w = Math.ceil(Math.max(...tags.map(t => t.getBoundingClientRect().width)));
-  if (w > 0) list.style.setProperty("--qtw", w + "px");
+  list.style.setProperty("--qtw", "max-content"); list.style.setProperty("--qtwk", "max-content");
+  // bitrate tags get their own (slightly wider) width, so the other tags don't grow with them
+  const widest = l => l.length ? Math.ceil(Math.max(...l.map(t => t.getBoundingClientRect().width))) : 0;
+  const kb = tags.filter(t => t.classList.contains("kb")), other = tags.filter(t => !t.classList.contains("kb"));
+  const w = widest(other), wk = widest(kb);
+  if (w > 0) list.style.setProperty("--qtw", w + "px"); else list.style.removeProperty("--qtw");
+  if (wk > 0) list.style.setProperty("--qtwk", wk + "px"); else list.style.removeProperty("--qtwk");
 }
 const tagObserver = new MutationObserver(muts => {
   const lists = new Set();
@@ -2741,8 +2790,8 @@ function fitQLine() {
   const box = $("fpInfo"), row = box.parentElement;
   if (!row.clientWidth) return;   // player closed: fitted again when it opens
   const cs = getComputedStyle(row), gap = parseFloat(cs.columnGap) || 0;
-  const pill = Math.max(($("fpBadge").firstElementChild || {}).offsetWidth || 0, $("fpBP").offsetWidth);
-  const room = row.clientWidth - 2 * pill - 2 * gap;
+  const left = ($("fpBadge").firstElementChild || {}).offsetWidth || 0, right = $("fpBP").offsetWidth;
+  const room = row.clientWidth - left - right - 2 * gap;
   let size = 15; box.style.fontSize = size + "px";
   while (box.scrollWidth > room && size > 9) { size -= 0.5; box.style.fontSize = size + "px"; }
 }
@@ -2792,7 +2841,9 @@ async function showQuality(file) {
     const badge = $("fpBadge"); badge.className = "";
     // in the player the tag spells out its unit (MP3 | 320 kbps, FLAC | 24-bit) so it balances the badge on the right
     const isLL = ll || (q.ext === "m4a" && q.bits);
-    const tagNum = tagPref() === "rate" && q.sample_rate ? khzNum(q.sample_rate) : !num ? "" : isLL ? `${num}-bit` : `${num} kbps`;
+    const kbNum = kk ? `${kk >= 310 && kk <= 330 && !ll ? 320 : kk} kbps` : "";   // no comma, so the tag stays short
+    const tagNum = tagPref() === "rate" && q.sample_rate ? khzNum(q.sample_rate)
+      : tagPref() === "kbps" && kbNum ? kbNum : !num ? "" : isLL ? `${num}-bit` : `${num} kbps`;
     badge.innerHTML = qtag(cls, fmt, tagNum, true);
     const khzTxt = q.sample_rate ? (q.sample_rate / 1000).toFixed(q.sample_rate % 1000 ? 1 : 0) + " kHz" : "";
     const fileTxt = (ll || (q.ext === "m4a" && q.bits)) && q.bits && khzTxt ? `${q.bits}-bit / ${khzTxt}` : khzTxt;
@@ -2806,7 +2857,7 @@ async function showQuality(file) {
       setBP(bp, false, q.size);
     }
     bp.classList.remove("hidden");
-    setQLine(tagPref() === "rate" ? kbpsTxt : khzTxt);
+    setQLine(tagPref() === "rate" ? kbpsTxt : tagPref() === "kbps" && kbNum ? (fileTxt || khzTxt) : khzTxt);
   };
   render();
   if (!q.bitrate) audio.addEventListener("loadedmetadata", render, {once: true});
@@ -3161,6 +3212,26 @@ async function loadSettings() {
   const s = settings, q = s.quality, a = s.album_art;
   $("fClient").value = s.client_id; $("fUser").value = s.username; $("fPass").value = s.password;
   $("fShare").checked = s.share_downloads; $("fMissing").checked = q.allow_missing_info;
+  $("fShareWifi").checked = !!s.share_wifi_only;
+  s.share_dirs = [...(s.share_dirs || [])];
+  const shareMore = () => $("fShareMore").classList.toggle("hidden", !$("fShare").checked);
+  $("fShare").onchange = shareMore; shareMore();
+  // no folders chosen = the download folder
+  const dirsNow = () => s.share_dirs.length ? s.share_dirs : [s.download_dir];
+  const drawDirs = () => {
+    $("fShareDirs").innerHTML = dirsNow().map((d, i) => `<div class="pick share-dir"><svg class="i"><use href="#i-folder"/></svg>` +
+      `<span class="grow">${esc(prettyPath(d))}${!s.share_dirs.length || d === s.download_dir ? ` <span class="muted small">· download folder</span>` : ""}</span>` +
+      `<button class="share-x" data-i="${i}" aria-label="Stop sharing this folder">×</button></div>`).join("");
+  };
+  drawDirs(); redrawShareDirs = drawDirs;
+  $("fShareDirs").onclick = e => { const b = e.target.closest(".share-x"); if (!b) return;
+    const list = dirsNow().filter((_, i) => i !== +b.dataset.i);
+    if (!list.length) { toast("Keep at least one folder, or turn sharing off"); return; }
+    s.share_dirs = list; drawDirs(); checkDirty(); };
+  $("fShareAdd").onclick = () => pickFolder(s.download_dir, p => {
+    const list = dirsNow();
+    if (list.some(d => p === d || p.startsWith(d.replace(/\/$/, "") + "/"))) { toast("That folder is already shared"); return; }
+    s.share_dirs = [...list.filter(d => !d.startsWith(p.replace(/\/$/, "") + "/")), p]; drawDirs(); checkDirty(); });
   $("fWifi").checked = !!s.search.wifi_only;
   const sc = s.search.schedule || (s.search.schedule = {on: false, from: 1, to: 7});
   const hours = [...Array(24).keys()].map(h => `<option value="${h}">${String(h).padStart(2, "0")}:00</option>`).join("");
@@ -3215,12 +3286,27 @@ async function loadSettings() {
   $("fPfLbl").textContent = prettyPath(s.playlist_folders.path);
   seg($("fStore"), [["library", "One music folder"], ["folders", "A folder per playlist"]], s.storage === "folders" ? "folders" : "library", v => { s.storage = v; storeHelp(v); });
   storeHelp(s.storage);
-  $("fDirPick").onclick = () => pickFolder(s.download_dir, p => { s.download_dir = p; $("fDirLbl").textContent = prettyPath(p); });
+  $("fDirPick").onclick = () => pickFolder(s.download_dir, p => { s.download_dir = p; $("fDirLbl").textContent = prettyPath(p);
+    redrawShareDirs(); setTimeout(() => askShare(), 250); });   // first folder choice: ask about sharing it
   $("fPfPick").onclick = () => pickFolder(s.playlist_folders.path, p => { s.playlist_folders.path = p; $("fPfLbl").textContent = prettyPath(p); });
 
   seg($("fMode"), [["best", "Best first, fall back"], ["min", "Minimum only"]], q.best_first ? "best" : "min", v => { q.best_first = v === "best"; modeHelp(q.best_first); });
   modeHelp(q.best_first);
   chipsOne($("fMin"), TIERS, q.min_tier, v => q.min_tier = v);
+  // minimum bitrate for every file, FLAC included: 0 = off
+  const KBS = [0, 128, 192, 256, 320, 500, 700, 900, 1000, 1200];
+  const mk = $("fMinKb"), curKb = q.min_kbps || 0;
+  mk.value = KBS.reduce((best, v, i) => Math.abs(v - curKb) < Math.abs(KBS[best] - curKb) ? i : best, 0);
+  const mkv = () => {
+    const k = KBS[+mk.value];
+    $("fMinKbV").textContent = k ? `${k.toLocaleString()} kbps` : "Off";
+    $("fMinKbHelp").textContent = !k
+      ? "Off: only the lowest quality above decides."
+      : k > 320
+      ? `Every file must be at least ${k.toLocaleString()} kbps, so MP3 and AAC are skipped and only FLAC and other lossless files are kept. Most CD-quality FLACs are 700–1,000 kbps; a FLAC well below that is often a converted MP3. Files that don't say their bitrate aren't turned away.`
+      : `Every file must be at least ${k} kbps, FLAC included. Files that don't say their bitrate aren't turned away.`;
+  };
+  mkv(); mk.oninput = () => { q.min_kbps = KBS[+mk.value]; mkv(); };
 
   const fm = $("fFormats");
   const draw = () => fm.innerHTML = FORMATS.map(f => `<button class="chip ${q.formats.includes(f) ? "on" : ""}" data-f="${f}">${f.toUpperCase()}</button>`).join("");
@@ -3250,8 +3336,9 @@ async function loadSettings() {
   };
   pv(); par.oninput = () => { s.search.parallel_downloads = +par.value; pv(); };
   const TAG_HELP = {bits: "Lossless songs show their bit depth (FLAC | 24), MP3 and AAC their bitrate (MP3 | 320). Sorting the library by sample rate or bitrate shows that instead.",
+    kbps: "Every song shows its bitrate, FLAC too (FLAC | 1411 kbps, MP3 | 320 kbps). Sorting the library by sample rate still shows sample rate.",
     rate: "Every song shows its sample rate (FLAC | 96 kHz, MP3 | 44.1 kHz). Sorting the library by bitrate still shows bitrate."};
-  seg($("fTagNum"), [["bits", "Bit depth / bitrate"], ["rate", "Sample rate"]], tagPref(), v => {
+  seg($("fTagNum"), [["bits", "Bit depth"], ["kbps", "Bitrate"], ["rate", "Sample rate"]], tagPref(), v => {
     try { localStorage.setItem("tagNum", v); } catch {}
     $("fTagNumHelp").textContent = TAG_HELP[v];
     lib = null; if (player.file) showQuality(player.file);   // redraw tags with the new choice
@@ -3287,6 +3374,7 @@ async function loadSettings() {
 function readForm(s) {
   s.client_id = $("fClient").value.trim(); s.username = $("fUser").value.trim(); s.password = $("fPass").value;
   s.share_downloads = $("fShare").checked; s.quality.allow_missing_info = $("fMissing").checked;
+  s.share_wifi_only = $("fShareWifi").checked;
   s.search.wifi_only = $("fWifi").checked;
   s.search.schedule = {on: $("fSched").checked, from: +$("fSchedFrom").value, to: +$("fSchedTo").value};
   s.search.auto_flex = $("fAutoFlex").checked;
@@ -3300,11 +3388,30 @@ function markSaved() { savedForm = formNow(); checkDirty(); }
 function checkDirty() { $("saveBar").classList.toggle("off", !settings || formNow() === savedForm); }
 for (const ev of ["input", "change", "click"])
   document.addEventListener(ev, () => { if (view === "settings") setTimeout(checkDirty, 0); }, true);
+// Asked once, the first time a music folder is chosen (or at the first save if the default is kept).
+// Yes shares the download folder on Wi-Fi only.
+let redrawShareDirs = () => {};
+const shareAsked = () => { try { return localStorage.getItem("shareAsked") === "1"; } catch { return true; } };
+function askShare(then) {
+  if (shareAsked() || !settings) { then && then(); return; }
+  $("shareDirLbl").textContent = prettyPath(settings.download_dir);
+  const pick = yes => {
+    try { localStorage.setItem("shareAsked", "1"); } catch {}
+    $("fShare").checked = yes; $("fShare").dispatchEvent(new Event("change"));
+    if (yes) { $("fShareWifi").checked = true; settings.share_dirs = []; redrawShareDirs(); }
+    closeSheets(); checkDirty(); then && then();
+  };
+  $("shareYes").onclick = () => pick(true);
+  $("shareNo").onclick = () => pick(false);
+  openSheet("shareSheet");
+}
 $("saveBtn").onclick = async () => {
   if (!settings) return;
+  if (!shareAsked() && !state.configured) { askShare(() => $("saveBtn").click()); return; }
   const s = settings;
   s.client_id = $("fClient").value.trim(); s.username = $("fUser").value.trim(); s.password = $("fPass").value;
   s.share_downloads = $("fShare").checked; s.quality.allow_missing_info = $("fMissing").checked;
+  s.share_wifi_only = $("fShareWifi").checked;
   s.search.wifi_only = $("fWifi").checked;
   s.search.schedule = {on: $("fSched").checked, from: +$("fSchedFrom").value, to: +$("fSchedTo").value};
   try {
