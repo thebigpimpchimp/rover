@@ -25,7 +25,8 @@
         android:usesCleartextTraffic="true"
         android:networkSecurityConfig="@xml/network_security_config"
         android:requestLegacyExternalStorage="true"
-        android:allowBackup="false">
+        android:allowBackup="false"
+        android:appCategory="audio">
 
         <activity
             android:name=".RestartActivity"
@@ -51,6 +52,30 @@
                 <data android:scheme="spotseek" android:host="login" />
             </intent-filter>
         </activity>
+
+        <!-- Android Auto: Rover is a media app (an offline player for your downloaded music) -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <meta-data
+            android:name="com.google.android.gms.car.notification.SmallIcon"
+            android:resource="@drawable/ic_stat_rover" />
+
+        <!-- what Android Auto and the phone's media controls browse and play -->
+        <service
+            android:name=".RoverMediaService"
+            android:exported="true"
+            android:label="Rover">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+
+        <!-- covers for Android Auto and the media controls -->
+        <provider
+            android:name=".ArtProvider"
+            android:authorities="app.spotseek.art"
+            android:exported="true" />
 
         <service
             android:name=".EngineService"

@@ -191,6 +191,8 @@ class Library:
         if track.id not in s["ids"]:
             s["ids"].append(track.id)
         self.by_id[track.id] = key
+        if getattr(track, "artists", None):
+            s["artists"] = list(track.artists)   # Spotify's own artist list (so "Earth, Wind & Fire" stays one band)
         # remember the Spotify cover, album and artist so the app can show real pictures
         if getattr(track, "art_url", None):
             s["cover"] = track.art_url
@@ -213,6 +215,10 @@ class Library:
         """Keep a playlist's song list, so its "N saved" can be counted the same way its page shows songs."""
         self.pl_tracks[pid] = {"snap": snap or (self.pl_tracks.get(pid) or {}).get("snap"),
                                "t": [[t.id, t.artist, t.title] for t in tracks if t and t.title]}
+        for t in tracks:   # fill in Spotify's artist list for songs downloaded before Rover kept it
+            k = t and t.artists and self.find(t)
+            if k and not self.songs[k].get("artists"):
+                self.songs[k]["artists"] = list(t.artists)
         self.counts_ver += 1
 
     def saved_count(self, pid):
@@ -312,7 +318,7 @@ class Library:
                 continue
             out.append({"file": p, "artist": artist, "title": title, "ext": ext[1:].lower(),
                         "size": st.st_size, "mtime": int(st.st_mtime), "album": v.get("album", ""),
-                        "artist_id": v.get("artist_id"), **self.quality(p, st)})
+                        "artist_id": v.get("artist_id"), "artists": v.get("artists") or None, **self.quality(p, st)})
             if v.get("album_total"):
                 out[-1]["of"] = v["album_total"]   # Spotify knows best how many songs the album has
             if v.get("album_type"):
@@ -678,6 +684,15 @@ async def wait_for_transfer(client, transfer, cfg, rep, stop):
     return False
 
 
+def format_order(q):
+    """Your file-type priority (only the types you allow), or None if you haven't turned it on."""
+    if not q.get("format_priority"):
+        return None
+    allowed = [f.lower() for f in q.get("formats") or []]
+    order = [f for f in (q.get("format_order") or []) if f in allowed]
+    return order + [f for f in allowed if f not in order]
+
+
 async def find_sources(client, track, cfg, rep, stop):
     """Search Soulseek and return the sources to try, best first."""
     q, s = cfg["quality"], cfg["search"]
@@ -710,6 +725,9 @@ async def find_sources(client, track, cfg, rep, stop):
             top_possible = 6 if q["max_sample_rate"] > 48000 or q["max_bit_depth"] > 16 else 5
             lossless_ok = any(f in ss.LOSSLESS for f in q["formats"])
             enough = sum(1 for c in pool if ss.tier(c) == best and c.free_slot) >= 2
+            fo = format_order(q)
+            if fo:   # file-type priority: keep looking until your first choice has been found too
+                enough = enough and sum(1 for c in pool if c.ext == fo[0] and c.free_slot) >= 2
             if enough and (best >= top_possible or (not lossless_ok and best >= 4)):
                 break
     # minimum speed: leave out people whose Soulseek speed is known to be below it (unless that's everyone)
@@ -718,7 +736,7 @@ async def find_sources(client, track, cfg, rep, stop):
         fast = [c for c in pool if not c.speed or c.speed >= mn]
         if fast:
             pool = fast
-    return ss.try_order(pool, best_first=q.get("best_first", True)) if pool else []
+    return ss.try_order(pool, best_first=q.get("best_first", True), format_order=format_order(q)) if pool else []
 
 
 async def gather_all(client, track, cfg, rep, stop):
@@ -768,7 +786,7 @@ def flex_pick(raw, track, cfg, keys):
             c.score = ss.score(c, track, q)
             c.needed = [k for k in keys if not flex_ok(c, track, cfg, keys - {k})]   # what this file really needed
             pool.append(c)
-    return ss.try_order(pool, best_first=q.get("best_first", True)) if pool else []
+    return ss.try_order(pool, best_first=q.get("best_first", True), format_order=format_order(q)) if pool else []
 
 
 async def try_sources(client, track, cfg, order, dest_dir, rep, stop, tried, got=None):

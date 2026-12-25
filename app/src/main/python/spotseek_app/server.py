@@ -17,6 +17,8 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import engine as eng
@@ -29,6 +31,7 @@ PLACEHOLDERS = {"PASTE_YOUR_CLIENT_ID_HERE", "PICK_A_USERNAME", "PICK_A_PASSWORD
 
 SP = {"obj": None, "client_id": None}
 PLAYLIST_CACHE = {"at": 0, "data": None}
+SPOTIFY_IMG = {}   # a few Spotify covers, for reading their colour
 PLAYLIST_CACHE_FILE = os.path.join(ss.DATA_HOME, "playlists_cache.json")   # so the list shows offline too
 LIKED_CACHE = {"at": 0, "data": None}
 
@@ -164,7 +167,9 @@ def settings_in(data):
                 v = int(v)
             elif k == "formats":
                 v = [str(x).lower() for x in v] or ["flac", "mp3"]
-            elif k in ("allow_missing_info", "best_first", "wifi_only", "auto_flex", "redo_default"):
+            elif k == "format_order":
+                v = list(dict.fromkeys(str(x).lower() for x in v)) if isinstance(v, list) else []
+            elif k in ("allow_missing_info", "best_first", "wifi_only", "auto_flex", "redo_default", "format_priority"):
                 v = bool(v)
             elif k == "flex_order":
                 v = [x for x in v if x in ss.FLEX] if isinstance(v, list) else []
@@ -725,6 +730,26 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(list_dirs(q.get("path")))
             if path == "/media":
                 return self.send_media(q.get("f"))
+            if path == "/spotify-img":
+                # a Spotify cover passed through Rover, so the page can read its colour (for the playlist tint)
+                u = q.get("u", "")
+                host = urllib.parse.urlparse(u).hostname or ""
+                if not (u.startswith("https://") and (host.endswith(".scdn.co") or host.endswith(".spotifycdn.com"))):
+                    return self.send_error(404)
+                data = SPOTIFY_IMG.get(u)
+                if data is None:
+                    with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Rover"}), timeout=10) as r:
+                        data = r.read(3_000_000)
+                    if len(SPOTIFY_IMG) > 60:
+                        SPOTIFY_IMG.clear()
+                    SPOTIFY_IMG[u] = data
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png" if data[:4] == b"\x89PNG" else "image/jpeg")
+                self.send_header("Cache-Control", "max-age=86400")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
             if path in ("/art", "/artist-art"):
                 if path == "/art":
                     p = library_file(q.get("f"))

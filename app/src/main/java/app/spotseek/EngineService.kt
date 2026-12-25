@@ -24,10 +24,27 @@ class EngineService : Service() {
     companion object {
         @Volatile var player: BitPerfectPlayer? = null
         @Volatile var startupError: String? = null
-        @Volatile var media: MediaControls? = null
+        val media: MediaControls? get() = MediaControls.existing()
         @Volatile var net: NetworkWatch? = null
         @Volatile private var engineStarted = false
         private const val CHANNEL = "engine"
+
+        /** Starts the engine (your library, downloads, the app's screens) once, in this process. */
+        fun startEngineOnly(ctx: android.content.Context) {
+            synchronized(this) { if (engineStarted) return; engineStarted = true }
+            val app = ctx.applicationContext
+            thread(name = "spotseek-engine") {
+                try {
+                    if (!Python.isStarted()) Python.start(AndroidPlatform(app))
+                    Python.getInstance().getModule("android_main")
+                        .callAttr("start", app.filesDir.absolutePath)
+                } catch (t: Throwable) {
+                    val file = java.io.File(app.filesDir, "spotseek/startup-error.txt")
+                    startupError = (if (file.exists()) file.readText() else "") + "\n" + t.toString()
+                    android.util.Log.e("spotseek", "engine failed", t)
+                }
+            }
+        }
     }
 
     private var wakeLock: PowerManager.WakeLock? = null
@@ -68,34 +85,21 @@ class EngineService : Service() {
         multicastLock = wifi.createMulticastLock("spotseek:upnp").apply { setReferenceCounted(false); acquire() }
 
         if (player == null) player = BitPerfectPlayer(applicationContext)
-        if (media == null) media = MediaControls(this)
+        MediaControls.get(this)
         if (net == null) net = NetworkWatch(this, 8766).also { it.start() }
 
-        if (!engineStarted) {
-            engineStarted = true
-            thread(name = "spotseek-engine") {
-                try {
-                    if (!Python.isStarted()) Python.start(AndroidPlatform(applicationContext))
-                    Python.getInstance().getModule("android_main")
-                        .callAttr("start", filesDir.absolutePath)
-                } catch (t: Throwable) {
-                    val file = java.io.File(filesDir, "spotseek/startup-error.txt")
-                    startupError = (if (file.exists()) file.readText() else "") + "\n" + t.toString()
-                    android.util.Log.e("spotseek", "engine failed", t)
-                }
-            }
-        }
+        startEngineOnly(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // play / pause / next / previous pressed in the notification or on the lock screen
-        intent?.action?.takeIf { it.startsWith("media:") }?.let { MainActivity.sendCommand(it.removePrefix("media:")) }
+        intent?.action?.takeIf { it.startsWith("media:") }?.let { MediaControls.get(this).command(it.removePrefix("media:")) }
         return START_STICKY
     }
 
     override fun onDestroy() {
         player?.stop()
-        media?.release(); media = null
+        media?.release()
         net?.stop(); net = null
         try { wakeLock?.release() } catch (_: Exception) { }
         try { wifiLock?.release() } catch (_: Exception) { }

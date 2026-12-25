@@ -51,6 +51,9 @@ class MainActivity : ComponentActivity() {
             act.runOnUiThread { act.web.evaluateJavascript("window.mediaCommand && mediaCommand(${quote(cmd)})", null) }
         }
 
+        /** Rover's screen (and its player) is there to take commands. */
+        fun alive(): Boolean = current?.get()?.let { !it.isFinishing && !it.isDestroyed } == true
+
         private fun quote(s: String): String =
             "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\""
     }

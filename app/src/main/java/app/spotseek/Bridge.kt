@@ -32,7 +32,7 @@ class Bridge(private val act: MainActivity) {
     @JavascriptInterface fun insets(): String = "{\"top\":${MainActivity.insetTop},\"bottom\":${MainActivity.insetBottom}}"
 
     /** What's playing, for the lock screen and notification controls. */
-    @JavascriptInterface fun mediaUpdate(json: String) { EngineService.media?.update(json) }
+    @JavascriptInterface fun mediaUpdate(json: String) { MediaControls.get(act).update(json) }
 
     @JavascriptInterface fun openFilesAccess() { act.runOnUiThread { act.openFilesAccess() } }
 

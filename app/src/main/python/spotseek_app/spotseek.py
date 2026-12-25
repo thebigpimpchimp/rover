@@ -148,6 +148,9 @@ def load_config():
         br = int(q["min_bitrate"])
         q["min_tier"] = "320" if br >= 300 else "256" if br >= 250 else "192" if br >= 180 else "128"
     q.setdefault("min_kbps", 0)   # lowest bitrate for every file, FLAC included (0 = off)
+    # prefer some file types over others: try every source of the first before the next (e.g. WAV, then FLAC)
+    q.setdefault("format_priority", False)
+    q.setdefault("format_order", list(q.get("formats") or []))
     # second search (the automatic retry when a song wasn't found): how low it may go ("" / 0 = same as above)
     q.setdefault("second_min_tier", "")
     q.setdefault("second_min_kbps", 0)
@@ -905,11 +908,19 @@ def score(c, track, q):
     return s
 
 
-def try_order(pool, per_tier=2, best_first=True):
+def try_order(pool, per_tier=2, best_first=True, format_order=None):
     """Best quality first, but only a couple of tries per quality band before
     falling back, so one slow band can't use up every attempt. Within a band,
     people with a free upload slot (who start right away) go first, and a band
-    where everyone has a queue only gets one try."""
+    where everyone has a queue only gets one try.
+    With format_order (e.g. ["wav", "flac"]), every source of the first format is tried
+    before any of the next; formats not in the list come last."""
+    if format_order:
+        rank = {f: n for n, f in enumerate(format_order)}
+        out = []
+        for n in sorted({rank.get(c.ext, len(rank)) for c in pool}):
+            out += try_order([c for c in pool if rank.get(c.ext, len(rank)) == n], per_tier, best_first)
+        return out
     if not best_first:
         # "minimum quality" mode: anything that meets it is fine, so fastest first
         out, users = [], set()

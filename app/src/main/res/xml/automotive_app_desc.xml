@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rover is a media app on Android Auto: an offline player for your downloaded music -->
+<automotiveApp>
+    <uses name="media" />
+</automotiveApp>

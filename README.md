@@ -37,6 +37,19 @@ Just pick a username and password. If the username is new, Soulseek creates the 
 
 Songs are saved to `Music/spotseek` on your phone by default; you can change the folder in Settings.
 
+## Android Auto
+
+Rover works in the car as an **offline music player** for the songs you've already downloaded. Browse and search your playlists, albums, artists and songs (or ask your voice assistant), and use the full-screen player with its controls. Downloading isn't available in the car; that stays on your phone.
+
+Because Rover isn't installed from the Play Store, Android Auto hides it until you allow apps from other sources. You only need to do this once:
+
+1. On your phone, open **Settings › Apps › Android Auto**, then open Android Auto's own settings (on some phones this is **Additional settings in the app**).
+2. Scroll to the bottom and tap **Version** about 10 times, until developer mode is turned on.
+3. Tap the **⋮** menu, choose **Developer settings** and tick **Unknown sources**.
+4. Reconnect your phone to the car. Rover shows up with your other music apps.
+
+Menu names can differ slightly between phones. Rover also shows these steps the first time you open it, and any time from **Settings › Android Auto**.
+
 ## Good to know
 
 - **Bit-perfect playback is not available yet.** It's meant to send music untouched to a USB DAC, but it doesn't currently work as intended, so it's greyed out in this version. Normal playback through USB DACs, headphones and Bluetooth works as usual.
