@@ -1,10 +1,13 @@
-**Install:** download **Rover-1.1.apk** below on your Android phone and open it. It installs over 1.0 and keeps your settings and music. New to Rover? See the [README](https://github.com/thebigpimpchimp/rover#setup-about-5-minutes) for the quick setup.
+**Install:** download **Rover-1.2.apk** below on your Android phone and open it. It installs over earlier versions and keeps your settings and music. New to Rover? See the [README](https://github.com/thebigpimpchimp/rover#setup-about-5-minutes) for the quick setup.
 
 ### What's changed
-- **Sharing:** you can now share only on Wi-Fi, and choose which folders are shared (your download folder by default). The first time you choose a music folder, Rover asks whether you want to share it.
-- **Minimum bitrate:** a new setting that skips any file below a bitrate you choose, FLAC included. Handy for avoiding fake FLACs.
-- **Bitrate on tags:** quality tags can now show the bitrate for every song, FLAC too (Settings › Number on quality tags › Bitrate).
-- **Look:** slightly sharper corners throughout, a cleaner settings button, more even spacing in the player and song lists, and a black app icon.
+- **No more surprise Spotify log-ins:** being offline no longer logs you out of Spotify. Once you've logged in, Rover never sends you back to the log-in screen, and your downloaded music always works. Your playlists list also shows when you're offline.
+- **Correct "saved" counts:** playlist cards now count every song you have, however you got it, and update by themselves as downloads finish.
+- **Live search:** results appear as you type, without pressing Enter.
+- **Offline search:** when you're offline, search looks through your downloaded music instead.
+- **Retry download at a chosen quality:** when you retry a song for better quality, pick the bitrate, sample rate and bit depth to aim for, or set a default in Settings. The old copy is replaced.
+- **Second search quality:** choose a lower quality the automatic second search may accept if a song isn't found the first time.
+- **Download screen:** songs you already have move to the bottom, so what's still downloading stays at the top.
 
 Rover is still a fairly simple app, so sorry in advance for any bugs.
 
