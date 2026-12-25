@@ -85,6 +85,10 @@ class NeedLogin(Exception):
     """Raised (in app mode) when Spotify needs the user to log in."""
 
 
+class SpotifyOffline(Exception):
+    """Spotify couldn't be reached (no internet, or it didn't answer). The saved login is kept."""
+
+
 class Stopped(Exception):
     """Raised when the user presses Stop."""
 
@@ -144,6 +148,14 @@ def load_config():
         br = int(q["min_bitrate"])
         q["min_tier"] = "320" if br >= 300 else "256" if br >= 250 else "192" if br >= 180 else "128"
     q.setdefault("min_kbps", 0)   # lowest bitrate for every file, FLAC included (0 = off)
+    # second search (the automatic retry when a song wasn't found): how low it may go ("" / 0 = same as above)
+    q.setdefault("second_min_tier", "")
+    q.setdefault("second_min_kbps", 0)
+    # "Retry download" for better quality: a target to aim for, used straight away if redo_default is on
+    q.setdefault("redo_default", False)
+    q.setdefault("redo_kbps", 0)
+    q.setdefault("redo_rate", 0)
+    q.setdefault("redo_bits", 0)
     q.setdefault("min_bit_depth", 16)
     q.setdefault("min_sample_rate", 44100)
     q.setdefault("max_bit_depth", 24)
@@ -211,6 +223,7 @@ class Spotify:
         self.interactive = interactive
         self.token = None
         self.login_result = {}
+        self.needs_reconnect = False   # Spotify turned the saved login down; the app keeps working, it just can't fetch new lists
         self._lock = threading.Lock()   # one token refresh at a time (Spotify replaces the refresh token each time)
         self.token = read_json_safely(TOKEN_PATH)
 
@@ -226,6 +239,7 @@ class Spotify:
     # --- auth ---
     def _save(self, tok):
         tok["expires_at"] = time.time() + tok.get("expires_in", 3600) - 60
+        self.needs_reconnect = False
         if "refresh_token" not in tok and self.token:
             tok["refresh_token"] = self.token.get("refresh_token")
         self.token = tok
@@ -354,11 +368,19 @@ class Spotify:
                 self._save(self._post_token({"grant_type": "refresh_token",
                                              "refresh_token": self.token["refresh_token"],
                                              "client_id": self.client_id}))
-        except Exception:
-            self.token = None
+        except urllib.error.HTTPError as e:
+            if e.code not in (400, 401):
+                raise SpotifyOffline(f"Spotify answered {e.code}")
+            # Spotify really turned the saved login down. In the app the login is still kept
+            # (your music, library and player don't need Spotify); it just can't fetch new lists.
+            self.needs_reconnect = True
             if not self.interactive:
                 raise NeedLogin()
+            self.token = None
             self.login()
+        except (urllib.error.URLError, OSError, TimeoutError) as e:
+            # no internet: never a reason to log in again
+            raise SpotifyOffline(str(getattr(e, "reason", e)))
 
     def get(self, url):
         if not url.startswith("http"):
@@ -376,6 +398,8 @@ class Spotify:
                     self.token["expires_at"] = 0
                 else:
                     raise
+            except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+                raise SpotifyOffline(str(getattr(e, "reason", e)))
         raise RuntimeError(f"Spotify request kept failing: {url}")
 
     def paged(self, url):
@@ -711,6 +735,14 @@ def passes_quality(c, track, q):
         kb = actual_kbps(c)
         if kb and kb < floor:   # files that don't say aren't turned away for it
             return "below minimum bitrate"
+    # "Retry download" at a quality you picked: the file must say it reaches it
+    tgt = (getattr(track, "redo", None) or {}).get("target") or {}
+    if tgt.get("kbps") and (actual_kbps(c) or 0) < tgt["kbps"]:
+        return "below the bitrate you asked for"
+    if tgt.get("rate") and (not c.sample_rate or c.sample_rate < tgt["rate"]):
+        return "below the sample rate you asked for"
+    if tgt.get("bits") and (c.ext not in LOSSLESS or not c.bit_depth or c.bit_depth < tgt["bits"]):
+        return "below the bit depth you asked for"
     return None
 
 
@@ -767,7 +799,7 @@ def version_ok(c, track):
                 return False
             if c.duration and track.duration and abs(c.duration - track.duration) > 2:
                 return False
-        elif r == "quality":
+        elif r == "quality" and not redo.get("target"):   # with a target, the target decides (see passes_quality)
             if tier(c) <= redo.get("tier", -1):
                 return False
     return True

@@ -87,6 +87,8 @@ class Library:
         self.playlists = {}  # spotify playlist/album id -> [spotify track ids saved for it]
         self.names = {}      # spotify playlist/album id -> your local name (after renaming)
         self.auto_covers = set()   # playlists whose Spotify cover was already applied once
+        self.pl_tracks = {}  # spotify playlist/album id -> {"snap": snapshot id, "t": [[id, artist, title], ...]}
+        self.counts_ver = 0  # goes up when a playlist's song list is updated, so the app refreshes its counts
         self.configure(cfg)
         src = self.path if os.path.exists(self.path) else os.path.join(self.root, ".library.json")
         if os.path.exists(src):
@@ -97,6 +99,7 @@ class Library:
                 self.songs, self.playlists = d.get("songs", {}), d.get("playlists", {})
                 self.names = d.get("names", {})
                 self.auto_covers = set(d.get("auto_covers", []))
+                self.pl_tracks = d.get("pl_tracks", {}) if isinstance(d.get("pl_tracks"), dict) else {}
             except Exception:
                 pass
         for v in self.songs.values():   # older versions stored names inside the music folder
@@ -119,7 +122,7 @@ class Library:
 
     def save(self):
         atomic_json(self.path, {"songs": self.songs, "playlists": self.playlists, "names": self.names,
-                                "auto_covers": sorted(self.auto_covers)})
+                                "auto_covers": sorted(self.auto_covers), "pl_tracks": self.pl_tracks})
 
     # ---- where things live ----
     def allowed_roots(self):
@@ -206,7 +209,17 @@ class Library:
         if track.id not in ids:
             ids.append(track.id)
 
+    def remember_tracks(self, pid, tracks, snap=None):
+        """Keep a playlist's song list, so its "N saved" can be counted the same way its page shows songs."""
+        self.pl_tracks[pid] = {"snap": snap or (self.pl_tracks.get(pid) or {}).get("snap"),
+                               "t": [[t.id, t.artist, t.title] for t in tracks if t and t.title]}
+        self.counts_ver += 1
+
     def saved_count(self, pid):
+        known = self.pl_tracks.get(pid)
+        if known and known.get("t"):
+            # every song of the playlist you have, however it got here (this playlist, another one, Liked Songs...)
+            return sum(1 for i, a, ti in known["t"] if self.find(SimpleNamespace(id=i, artist=a, title=ti)))
         return sum(1 for i in self.playlists.get(pid, []) if self.by_id.get(i) and self._alive(self.by_id[i]))
 
     def rescan(self):
@@ -668,6 +681,10 @@ async def wait_for_transfer(client, transfer, cfg, rep, stop):
 async def find_sources(client, track, cfg, rep, stop):
     """Search Soulseek and return the sources to try, best first."""
     q, s = cfg["quality"], cfg["search"]
+    tgt = (getattr(track, "redo", None) or {}).get("target") or {}
+    if tgt:   # downloading again at a quality you picked: your usual upper limits don't stop it
+        q = dict(q, max_sample_rate=max(q["max_sample_rate"], tgt.get("rate") or 0),
+                 max_bit_depth=max(q["max_bit_depth"], tgt.get("bits") or 0))
     seen, pool = set(), []
     excluded = getattr(client.searches, "excluded_search_phrases", None) or []
     for query in ss.search_queries(track, excluded):
@@ -884,7 +901,7 @@ class Engine:
         asyncio.run_coroutine_threadsafe(self._load(pid), self.loop)
         return True
 
-    def redownload(self, file, reason):
+    def redownload(self, file, reason, target=None):
         """Get a song you already have again, from someone else, with stricter rules for what was wrong
         (reason: censored | version | quality | other). The new file replaces the old one everywhere."""
         with self.lock:
@@ -910,7 +927,8 @@ class Engine:
         sid = sid if sid and "-" not in sid and len(sid) == 22 else None   # a real Spotify id
         one = {"id": sid, "title": title, "artists": [artist] if artist else [], "album": v.get("album", ""),
                "duration": dur, "image": v.get("cover"),
-               "redo": {"key": k, "file": v["path"], "reason": reason, "size": st.st_size, "tier": ss.tier(cur)}}
+               "redo": {"key": k, "file": v["path"], "reason": reason, "size": st.st_size, "tier": ss.tier(cur),
+                        "target": target or None}}
         pid = "redo:" + hashlib.md5(v["path"].encode()).hexdigest()[:12]
         return pid if self.add_playlist(pid, title, v.get("cover"), one=one) else None
 
@@ -1233,7 +1251,7 @@ class Engine:
             pos = {pid: n + (1 if busy else 0) for n, (_, pid) in enumerate(line)}
             for jj in jobs:
                 jj["line"] = pos.get(jj["id"]) or 0
-            return {"jobs": jobs, "client": dict(self.client_info), "parallel": self.parallel(),
+            return {"jobs": jobs, "client": dict(self.client_info), "parallel": self.parallel(), "counts_ver": self.library.counts_ver,
                     "network": {"mobile": self.on_mobile, "sharing": self.sharing_state(), "waiting": self.downloads_blocked(), "reason": self.block_reason(),
                                 "schedule": {"on": bool(self.cfg["search"].get("schedule_on")),
                                              "from": self.cfg["search"].get("schedule_from", 1), "to": self.cfg["search"].get("schedule_to", 7)}},
@@ -1242,6 +1260,42 @@ class Engine:
     def saved_count(self, pid):
         with self.lock:
             return self.library.saved_count(pid)
+
+    def song_total(self, pid):
+        """How many playable songs the playlist had when Rover last read it (None if never read)."""
+        with self.lock:
+            k = self.library.pl_tracks.get(pid)
+            return len(k["t"]) if k and k.get("t") else None
+
+    _lists_busy = False
+
+    def refresh_song_lists(self, playlists, sp):
+        """In the background, read the song list of each playlist that changed on Spotify (or was never read),
+        so every card's "N saved" is right without opening it. One at a time, gently."""
+        if self._lists_busy:
+            return
+        todo = [(p["id"], p.get("snapshot_id")) for p in playlists if p and p.get("id")
+                and (p["id"] not in self.library.pl_tracks
+                     or (self.library.pl_tracks[p["id"]] or {}).get("snap") != p.get("snapshot_id"))]
+        if not todo:
+            return
+        self._lists_busy = True
+
+        def run():
+            try:
+                for pid, snap in todo:
+                    try:
+                        tracks = sp.playlist_tracks(pid)
+                    except Exception:
+                        break   # offline or Spotify said no: try again next time
+                    with self.lock:
+                        self.library.remember_tracks(pid, tracks, snap)
+                        self.library.save()
+                    self._changed()
+                    time.sleep(0.4)
+            finally:
+                self._lists_busy = False
+        threading.Thread(target=run, daemon=True).start()
 
     # ---- library editing (from the app); songs are identified by full path ----
     def songs(self):
@@ -1419,12 +1473,17 @@ class Engine:
             else:
                 fetch = lambda: sp.playlist_tracks(pid)
             tracks = await self.loop.run_in_executor(None, fetch)
+            if not pid.startswith(("redo:", "track:")):
+                with self.lock:
+                    self.library.remember_tracks(pid, tracks)   # for the playlist cards' "N saved"
             only = (self.jobs.get(pid) or {}).get("only")
             if only:   # you picked which songs to download
                 wanted = set(only)
                 tracks = [t for t in tracks if t.id in wanted]
         except ss.NeedLogin:
-            return self._fail_job(pid, "Spotify needs you to log in again.")
+            return self._fail_job(pid, "Spotify needs you to log in again (Settings › Spotify). Your downloaded music still works.")
+        except ss.SpotifyOffline:
+            return self._fail_job(pid, "You're offline, so Rover couldn't get the song list from Spotify. Try again once you're connected.")
         except Exception as e:
             if "403" in str(e) and pid == "liked":
                 return self._fail_job(pid, "Spotify needs you to log in again to allow access to your Liked Songs.")
@@ -1449,7 +1508,7 @@ class Engine:
                 if k:
                     self.library.link(t, k)
                     self.library.mark_playlist(pid, t)
-                    row.update(state="skipped", detail="already downloaded", file=self.library.path_for(k))
+                    row.update(state="skipped", detail="already downloaded", file=self.library.path_for(k), had=True)
                 elif use_test and key in test["missing"]:
                     row.update(state="failed", detail="not found in the test search")
                 else:
@@ -1536,6 +1595,18 @@ class Engine:
         self._set(pid, idx, state="later", pct=0, retry_at=rt.later[idx],
                   detail=reason[:1].upper() + reason[1:])
         return True
+
+    def _search_cfg(self, rt, idx):
+        """The rules for this search. The second search (an automatic retry after a song wasn't found)
+        may accept a lower quality, if you set one in Settings."""
+        q = self.cfg["quality"]
+        if not 1 <= rt.auto.get(idx, 0) < 9 or not (q.get("second_min_tier") or q.get("second_min_kbps")):
+            return self.cfg
+        q2 = dict(q)
+        if q.get("second_min_tier") in ss.MIN_TIERS:
+            q2["min_tier"] = q["second_min_tier"]
+        q2["min_kbps"] = int(q.get("second_min_kbps") or 0)
+        return dict(self.cfg, quality=q2)
 
     def _give_up(self, pid, idx, rt, reason):
         rt.missing.add(idx)
@@ -1627,13 +1698,14 @@ class Engine:
             akey = (t.album or "").lower()
             t.prefer = list(rt.src.get(akey, [])) if akey else []
             got = {}
+            cfg = self._search_cfg(rt, idx)
             if rt.flex.get(idx):
-                path, err, sources, what = await flex_download(self.client, t, self.cfg,
+                path, err, sources, what = await flex_download(self.client, t, cfg,
                                                                os.path.dirname(t.redo["file"]) if getattr(t, "redo", None) else self._dest_dir(job), job["dry_run"],
                                                                self._reporter(pid, idx), stop, self.cfg["search"]["flex_order"], got=got)
                 self._set(pid, idx, loosened=what)
             else:
-                path, err, sources = await download_song(self.client, t, self.cfg,
+                path, err, sources = await download_song(self.client, t, cfg,
                                                          os.path.dirname(t.redo["file"]) if getattr(t, "redo", None) else self._dest_dir(job),
                                                          job["dry_run"], self._reporter(pid, idx), stop,
                                                          preset=rt.preset.get(idx), got=got)

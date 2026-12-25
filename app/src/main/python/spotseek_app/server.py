@@ -29,6 +29,7 @@ PLACEHOLDERS = {"PASTE_YOUR_CLIENT_ID_HERE", "PICK_A_USERNAME", "PICK_A_PASSWORD
 
 SP = {"obj": None, "client_id": None}
 PLAYLIST_CACHE = {"at": 0, "data": None}
+PLAYLIST_CACHE_FILE = os.path.join(ss.DATA_HOME, "playlists_cache.json")   # so the list shows offline too
 LIKED_CACHE = {"at": 0, "data": None}
 
 
@@ -153,7 +154,8 @@ def settings_in(data):
         c["playlist_folders"]["path"] = pf["path"].strip()
     ints = {"min_bitrate", "min_bit_depth", "max_bit_depth", "min_sample_rate",
             "max_sample_rate", "duration_tolerance", "min_size", "wait_seconds",
-            "max_attempts_per_track", "parallel_downloads", "min_speed", "flex_min_speed", "min_kbps"}
+            "max_attempts_per_track", "parallel_downloads", "min_speed", "flex_min_speed", "min_kbps",
+            "second_min_kbps", "redo_kbps", "redo_rate", "redo_bits"}
     for section in ("quality", "album_art", "search"):
         for k, v in (data.get(section) or {}).items():
             if k not in c[section] or k.startswith("schedule"):
@@ -162,7 +164,7 @@ def settings_in(data):
                 v = int(v)
             elif k == "formats":
                 v = [str(x).lower() for x in v] or ["flac", "mp3"]
-            elif k in ("allow_missing_info", "best_first", "wifi_only", "auto_flex"):
+            elif k in ("allow_missing_info", "best_first", "wifi_only", "auto_flex", "redo_default"):
                 v = bool(v)
             elif k == "flex_order":
                 v = [x for x in v if x in ss.FLEX] if isinstance(v, list) else []
@@ -170,6 +172,8 @@ def settings_in(data):
                     if x not in v:
                         v.insert(min(ss.FLEX_DEFAULT.index(x), len(v)), x)
             elif k == "min_tier" and v not in ss.MIN_TIERS:
+                continue
+            elif k == "second_min_tier" and v not in ss.MIN_TIERS and v != "":
                 continue
             elif k == "mode" and v not in ("require", "embed_if_missing", "off"):
                 continue
@@ -441,11 +445,13 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def send_json(self, obj, code=200):
+    def send_json(self, obj, code=200, headers=None):
         body = json.dumps(obj).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Cache-Control", "no-store")
+        for k, v in (headers or {}).items():
+            self.send_header(k, v)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -542,15 +548,26 @@ class Handler(BaseHTTPRequestHandler):
                     "configured": is_configured(c),
                     "logged_in": bool(sp and sp.logged_in),
                     "login_error": (sp.login_result.get("error") if sp else None),
+                    "spotify_reconnect": bool(sp and sp.needs_reconnect),
                     **engine().snapshot(),
                 })
             if path == "/api/playlists":
                 c = cfg()
                 sp = spotify(c)
+                stale = False
                 if PLAYLIST_CACHE["data"] is None or time.time() - PLAYLIST_CACHE["at"] > 120 \
                         or "refresh" in self.path:
-                    raw = sp.my_playlists()
-                    PLAYLIST_CACHE.update(at=time.time(), data=raw)
+                    try:
+                        raw = sp.my_playlists()
+                        PLAYLIST_CACHE.update(at=time.time(), data=raw)
+                        ss.write_json_atomically(PLAYLIST_CACHE_FILE, raw)
+                    except (ss.SpotifyOffline, ss.NeedLogin):
+                        # offline, or Spotify wants a fresh login: show the last list we had
+                        if PLAYLIST_CACHE["data"] is None:
+                            PLAYLIST_CACHE["data"] = ss.read_json_safely(PLAYLIST_CACHE_FILE, None)
+                        if PLAYLIST_CACHE["data"] is None:
+                            raise
+                        stale = True
                 out = []
                 auto_on = set(engine().auto_ids())
                 for p in PLAYLIST_CACHE["data"]:
@@ -563,9 +580,20 @@ class Handler(BaseHTTPRequestHandler):
                         "total": (p.get("items") or p.get("tracks") or {}).get("total", 0),
                         "image": imgs[0]["url"] if imgs else None,
                         "saved": engine().saved_count(p["id"]),
+                        "of": engine().song_total(p["id"]),
                         "auto": p["id"] in auto_on,
                     })
-                return self.send_json(out)
+                if not stale:
+                    engine().refresh_song_lists(PLAYLIST_CACHE["data"], sp)
+                return self.send_json(out, headers={"X-Stale": "1"} if stale else None)
+            if path == "/api/saved_counts":
+                # how many songs of each playlist are saved, so the cards stay right while downloads run
+                e = engine()
+                with e.lock:
+                    ids = set(e.library.playlists) | set(e.library.pl_tracks)
+                    return self.send_json({pid: {"saved": e.library.saved_count(pid),
+                                                 "of": len((e.library.pl_tracks.get(pid) or {}).get("t") or []) or None}
+                                           for pid in ids})
             if path == "/api/settings":
                 return self.send_json(settings_out(cfg()))
             if path == "/api/storage":
@@ -629,6 +657,7 @@ class Handler(BaseHTTPRequestHandler):
                 e = engine()
                 out = []
                 with e.lock:
+                    e.library.remember_tracks(q["id"], tracks)
                     for t in tracks:
                         k = e.library.find(t)
                         out.append({"title": t.title, "artists": ", ".join(t.artists), "album": t.album,
@@ -717,6 +746,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
         except ss.NeedLogin:
             self.send_json({"error": "login"}, 401)
+        except ss.SpotifyOffline:
+            self.send_json({"error": "offline"}, 503)
         except Exception as e:
             log_error(self.path, e)
             self.send_json({"error": f"{type(e).__name__}: {e}"}, 500)
@@ -741,7 +772,11 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/redownload":   # get a song again from someone else (it was censored, wrong version...)
                 p = library_file(data.get("f"))
                 reason = data.get("reason") if data.get("reason") in ("censored", "version", "quality", "other") else "other"
-                pid = engine().redownload(p, reason) if p else None
+                tgt = data.get("target") if reason == "quality" and isinstance(data.get("target"), dict) else None
+                if tgt:   # a quality to aim for: bitrate (kbps), sample rate (Hz), bit depth
+                    tgt = {k: max(0, int(tgt.get(k) or 0)) for k in ("kbps", "rate", "bits")}
+                    tgt = tgt if any(tgt.values()) else None
+                pid = engine().redownload(p, reason, tgt) if p else None
                 return self.send_json({"ok": bool(pid), "id": pid}, 200 if pid else 409)
             if path == "/api/loudness":
                 p = library_file(data.get("f"))
@@ -830,6 +865,10 @@ class Handler(BaseHTTPRequestHandler):
                 threading.Thread(target=quit_soon, daemon=True).start()
                 return
             self.send_error(404)
+        except ss.NeedLogin:
+            self.send_json({"error": "login"}, 401)
+        except ss.SpotifyOffline:
+            self.send_json({"error": "offline"}, 503)
         except Exception as e:
             log_error(self.path, e)
             self.send_json({"error": f"{type(e).__name__}: {e}"}, 500)

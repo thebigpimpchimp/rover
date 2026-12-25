@@ -410,6 +410,14 @@
   .share-x { flex: none; width: 30px; height: 30px; margin-right: -6px; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 20px; line-height: 1; }
   .share-x:active { background: var(--line); }
   .share-add { margin-top: 10px; }
+  .mini-l { display: block; margin: 12px 0 6px; font-size: 12.5px; color: var(--dim); }
+  #redoSheet .mini-l:first-child, #fRedoPick .mini-l:first-child { margin-top: 0; }
+  .had-sep { list-style: none; padding: 16px 2px 6px; font-size: 12.5px; font-weight: 600; color: var(--dim); border-top: 1px solid var(--line); margin-top: 6px; }
+  #searchRes { transition: opacity .15s; }
+  .off-note { display: flex; gap: 10px; align-items: center; margin: 12px 0 4px; padding: 10px 12px; border-radius: 7px; background: var(--card); color: var(--dim); font-size: 13px; }
+  .off-note svg { flex: none; width: 18px; height: 18px; color: var(--accent2); }
+  #searchRes.updating { opacity: .6; }
+  .inl-link { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; padding: 0; }
   .share-q { margin: 4px 0 12px; color: var(--dim); font-size: 14px; line-height: 1.45; }
   .share-warn { margin-bottom: 12px; padding: 12px 14px; border-radius: 7px; font-size: 13.5px; line-height: 1.45;
     color: #FFD9A8; background: color-mix(in srgb, #FF9E45 14%, transparent); border: 1px solid color-mix(in srgb, #FF9E45 35%, transparent); }
@@ -697,9 +705,9 @@
     <div class="client-err hidden cerr"></div>
     <div class="banners"></div>
     <form class="search" id="albumForm"><svg class="i"><use href="#i-search"/></svg>
-      <input id="albumQ" placeholder="Artists or albums" autocomplete="off" enterkeyhint="search"></form>
+      <input id="albumQ" placeholder="Artists, albums or songs" autocomplete="off" enterkeyhint="search"></form>
     <div id="searchRes"></div>
-    <div class="empty" id="albumEmpty">Search Spotify for an artist or album. Albums download with the same quality rules as your playlists.</div>
+    <div class="empty" id="albumEmpty">Search for artists, albums and music. If you're offline, this only searches your downloaded music.</div>
   </section>
 
   <section id="v-sartist" class="hidden">
@@ -885,6 +893,20 @@
         <label>Minimum bitrate <span class="range-val" id="fMinKbV"></span></label>
         <input type="range" id="fMinKb" min="0" max="9" step="1">
         <p class="help" id="fMinKbHelp"></p>
+      </div>
+      <div class="field">
+        <label>If a song isn't found: second search accepts</label>
+        <div class="chips" id="fSecTier"></div>
+        <label style="margin-top:12px">Second search minimum bitrate <span class="range-val" id="fSecKbV"></span></label>
+        <input type="range" id="fSecKb" min="0" max="9" step="1">
+        <p class="help" id="fSecHelp"></p>
+      </div>
+      <div class="field">
+        <div class="row" style="padding:0">
+          <div class="lbl">Retry download at a set quality<small>When you retry a song because the quality isn't good enough, use this quality straight away instead of asking.</small></div>
+          <label class="switch"><input type="checkbox" id="fRedoDef"><span></span></label>
+        </div>
+        <div id="fRedoMore" class="hidden" style="margin-top:12px"><div id="fRedoPick"></div></div>
       </div>
       <div class="field">
         <label>Allowed formats</label>
@@ -1117,6 +1139,19 @@
   <div class="scroll"><ul class="list pl-lay" id="pkList"></ul></div>
 </div>
 
+<!-- retry download: the quality to aim for -->
+<div class="sheet" id="redoSheet">
+  <div class="grab"></div>
+  <h3 class="title">What quality do you want?</h3>
+  <p class="help" id="rdNow" style="margin:0 0 10px"></p>
+  <div id="rdPick"></div>
+  <div class="row" style="padding:10px 0 4px">
+    <div class="lbl">Always use this quality<small>Change it any time in Settings › Retry download at a set quality.</small></div>
+    <label class="switch"><input type="checkbox" id="rdDef"><span></span></label>
+  </div>
+  <button class="btn primary block" id="rdGo" style="margin-top:10px">Retry download</button>
+</div>
+
 <!-- folder browser -->
 <div class="sheet" id="fsSheet">
   <div class="grab"></div>
@@ -1297,7 +1332,7 @@ function show(v) {
   $("title").querySelector(".dot").classList.toggle("hidden", ["settings", "plview", "artist", "lalbum", "sartist", "salbum", "liked", "ppv"].includes(v));
   window.scrollTo(0, 0);
   if (v === "settings") loadSettings();
-  if (v === "playlists") { if (!playlists) loadPlaylists(); else renderGrid(); renderBanners(); }
+  if (v === "playlists") { if (!playlists) loadPlaylists(); else { renderGrid(); refreshSavedCounts(); } renderBanners(); }
   if (v === "albums") { renderBanners(); setTimeout(() => !sRes && $("albumQ").focus(), 50); }
   if (v === "library") loadLibrary();
   if (v === "plview") renderPlaylistView();
@@ -1333,6 +1368,10 @@ async function poll() {
     if (++pollFails >= 3 || !state) state = null;
   }
   if (!state) showOfflineWhy();
+  if (state) {   // a download finished or was removed: update the playlist cards' counts
+    const sig = state.counts_ver + "#" + jobs().map(j => `${j.id}:${j.ok}:${j.skipped}:${j.phase}`).join("|");
+    if (sig !== countsSig) { countsSig = sig; refreshSavedCounts(); }
+  }
   route();
   const fast = state && (jobs().some(isActive) || view === "job");
   setTimeout(poll, fast ? 1000 : 4000);
@@ -1344,22 +1383,53 @@ function closeSheets() { $("scrim").classList.remove("on"); for (const s of docu
 $("scrim").onclick = closeSheets;
 
 /* ---------- Spotify playlists ---------- */
+// Spotify offline, or it wants a fresh login: say so where the list would be, but never lock you out.
+// Once you've logged in, Rover never sends you back to the login screen; your music always works.
+function spotifyProblem(e, el, stale) {
+  if (e.status === 503) { el.textContent = stale ? "You're offline. These are your playlists from last time."
+    : "You're offline, so Spotify can't be reached right now. Your downloaded music still works."; return true; }
+  if (e.status === 401) {
+    el.innerHTML = (stale ? "Spotify needs you to log in again to update these. " : "Spotify needs you to log in again to load this. ")
+      + `Your downloaded music still works. <button class="inl-link" type="button">Log in again</button>`;
+    el.querySelector("button").onclick = () => startSpotifyLogin(el);
+    return true;
+  }
+  return false;
+}
+// keep the "N saved" badges right while downloads run (and after), without fetching from Spotify
+let countsSig = "", countsTimer = 0;
+function refreshSavedCounts() {
+  clearTimeout(countsTimer);
+  countsTimer = setTimeout(async () => {
+    if (!playlists) return;
+    try {
+      const c = await api("/api/saved_counts");
+      let changed = false;
+      for (const p of playlists) {
+        const n = (c[p.id] || {}).saved || 0, of = (c[p.id] || {}).of || null;
+        if (n !== p.saved || of !== p.of) { p.saved = n; p.of = of; changed = true; }
+      }
+      if (changed) renderGrid();
+    } catch {}
+  }, 600);
+}
 async function loadPlaylists(refresh) {
   const g = $("grid");
   if (!playlists) g.innerHTML = Array(6).fill('<div><div class="skeleton"></div></div>').join("");
   $("plErr").textContent = "";
   api("/api/liked_total").then(r => { likedTotal = r.total; if (playlists) renderGrid(); }).catch(() => {});
-  try { playlists = await api("/api/playlists" + (refresh ? "?refresh=1" : "")); renderGrid(); }
+  try { playlists = await api("/api/playlists" + (refresh ? "?refresh=1" : "")); renderGrid();
+    if (state && state.spotify_reconnect) spotifyProblem({status: 401}, $("plErr"), true); }
   catch (e) {
     g.innerHTML = "";
-    if (e.status === 401) { state.logged_in = false; route(); return; }
+    if (spotifyProblem(e, $("plErr"))) return;
     $("plErr").textContent = "Couldn't load playlists: " + e.message;
   }
 }
 function card(p, sub) {
   return `<button class="pl" data-id="${esc(p.id)}">
     <div class="cover">${p.image ? `<img src="${esc(p.image)}" loading="lazy" alt="">` : '<div class="ph">♪</div>'}
-      ${p.saved ? `<span class="badge">${p.saved >= p.total ? "✓ all saved" : p.saved + " saved"}</span>` : ""}
+      ${p.saved ? `<span class="badge">${p.saved >= (p.of || p.total) ? "✓ all saved" : p.saved + " saved"}</span>` : ""}
       ${p.auto ? '<span class="badge auto">AUTO</span>' : ""}</div>
     <div class="name">${esc(p.name)}</div><div class="sub">${esc(sub)}</div></button>`;
 }
@@ -1441,7 +1511,7 @@ async function loadLiked(refresh) {
   try { liked = await api("/api/liked" + (refresh ? "?refresh=1" : "")); }
   catch (e) {
     if (e.status === 403) { $("lkScope").classList.remove("hidden"); $("lkCount").textContent = ""; liked = []; renderLiked(); return; }
-    if (e.status === 401) { state.logged_in = false; route(); return; }
+    if (spotifyProblem(e, $("lkEmpty"))) { $("lkCount").textContent = ""; $("lkEmpty").classList.remove("hidden"); return; }
     $("lkEmpty").textContent = "Couldn't load your Liked Songs: " + e.message; $("lkEmpty").classList.remove("hidden"); return;
   }
   const ids = new Set(liked.map(t => t.id));
@@ -1511,21 +1581,64 @@ function artistCard(a) {
   return `<button class="acard round" data-artist="${esc(a.id)}">${a.image ? `<img src="${esc(a.image)}" loading="lazy" alt="">` : `<div class="ph">${esc(a.name[0] || "?")}</div>`}
     <b>${esc(a.name)}</b><span>Artist</span></button>`;
 }
-$("albumForm").onsubmit = async e => {
-  e.preventDefault(); $("albumQ").blur();
-  const q = $("albumQ").value.trim(); if (!q) return;
+// Spotify search: results update as you type (a moment after you stop), Enter searches straight away.
+// Only the newest search's results are shown, so fast typing never shows older results over newer ones.
+let searchSeq = 0, searchTimer = 0, lastSearched = "";
+const SEARCH_INTRO = "Search for artists, albums and music. If you're offline, this only searches your downloaded music.";
+// offline (or Spotify can't be reached): search your downloaded music instead
+async function localSearch(q, my) {
+  if (!lib) try { lib = await api("/api/library"); } catch {}
+  if (my !== searchSeq) return;
+  sRes = null;
+  const k = q.toLowerCase(), has = x => (x || "").toLowerCase().includes(k);
+  const songs = (lib ? lib.songs : []).filter(s => has(s.title) || has(s.artist) || has(s.album));
+  const albums = albumList().filter(a => has(a.name) || has(a.artist));
+  const artists = [...new Set((lib ? lib.songs : []).map(s => (s.artist || "").split(/,| feat\.| ft\.| & /i)[0].trim()).filter(a => a && has(a)))].sort();
+  let html = `<div class="off-note">${ico("down")}<span>You're offline, so this only searches your downloaded music.</span></div>`;
+  if (!songs.length && !albums.length && !artists.length) html += `<div class="empty">Nothing in your downloaded music matches “${esc(q)}”.</div>`;
+  if (artists.length) html += `<div class="sec-h">Artists</div><div class="hscroll">${artists.slice(0, 12).map(a =>
+    `<button class="acard round" data-lartist="${esc(a)}"><div class="ph">${esc(a[0])}</div><b>${esc(a)}</b><span>Artist</span></button>`).join("")}</div>`;
+  if (albums.length) html += `<div class="sec-h">Albums</div><ul class="list alist">${albums.slice(0, 20).map((a, i) => `<li class="row-i" data-lalbum="${i}">
+      ${imgOr(artUrl(a.songs[0].file))}<div class="t"><b>${esc(a.name)}</b><span>${esc(a.artist)} · ${a.songs.length} song${a.songs.length === 1 ? "" : "s"}</span></div></li>`).join("")}</ul>`;
+  if (songs.length) html += `<div class="sec-h">Songs</div><ul class="list" id="lsSongs">${songs.slice(0, 100).map(songRow).join("")}</ul>`;
+  $("searchRes").innerHTML = html;
+  $("searchRes").onclick = e => {
+    const ar = e.target.closest("[data-lartist]"); if (ar) return openArtist(ar.dataset.lartist, {local: true});
+    const al = e.target.closest("[data-lalbum]"); if (al) return openLocalAlbum(albums[+al.dataset.lalbum]);
+    const m = e.target.closest("[data-more]"); if (m) return songActions(songs[+m.dataset.more], null);
+    const li = e.target.closest("#lsSongs li[data-i]"); if (li) playQueue(songs.map(x => x.file), +li.dataset.i, "Search");
+  };
+}
+async function runSearch(q, fromEnter) {
+  q = q.trim(); clearTimeout(searchTimer);
+  if (!q) { searchSeq++; lastSearched = ""; sRes = null; $("searchRes").innerHTML = ""; $("albumEmpty").textContent = SEARCH_INTRO; $("albumEmpty").classList.remove("hidden"); return; }
+  if (q === lastSearched && !fromEnter) return;
+  lastSearched = q;
+  const my = ++searchSeq;
   $("albumEmpty").classList.add("hidden");
-  $("searchRes").innerHTML = '<div class="hscroll" style="margin-top:10px">' + Array(3).fill('<div class="acard"><div class="skeleton" style="width:140px"></div></div>').join("") + "</div>";
+  if (!navigator.onLine) return localSearch(q, my);
+  if (!sRes) $("searchRes").innerHTML = '<div class="hscroll" style="margin-top:10px">' + Array(3).fill('<div class="acard"><div class="skeleton" style="width:140px"></div></div>').join("") + "</div>";
+  $("searchRes").classList.add("updating");
   try {
-    sRes = await api("/api/search?q=" + encodeURIComponent(q));
-    renderSearch(q);
+    const r = await api("/api/search?q=" + encodeURIComponent(q));
+    if (my !== searchSeq) return;   // you've typed more since: a newer search will show
+    sRes = r; renderSearch(q);
   } catch (err) {
-    $("searchRes").innerHTML = "";
-    if (err.status === 401) { state.logged_in = false; route(); return; }
+    if (my !== searchSeq) return;
+    if (err.status === 503 || !err.status) return localSearch(q, my);   // offline: your music instead
+    $("searchRes").innerHTML = ""; sRes = null;
+    if (spotifyProblem(err, $("albumEmpty"))) { $("albumEmpty").classList.remove("hidden"); return; }
     $("albumEmpty").textContent = "Search failed: " + err.message; $("albumEmpty").classList.remove("hidden");
-  }
-};
+  } finally { if (my === searchSeq) $("searchRes").classList.remove("updating"); }
+}
+$("albumQ").addEventListener("input", () => {
+  clearTimeout(searchTimer);
+  const q = $("albumQ").value;
+  searchTimer = setTimeout(() => runSearch(q), q.trim() ? 320 : 0);
+});
+$("albumForm").onsubmit = e => { e.preventDefault(); $("albumQ").blur(); runSearch($("albumQ").value, true); };
 function renderSearch(q) {
+  $("searchRes").onclick = null;   // (the offline results set their own)
   const {artists, albums} = sRes;
   if (!artists.length && !albums.length) { $("searchRes").innerHTML = ""; $("albumEmpty").textContent = "Nothing found."; $("albumEmpty").classList.remove("hidden"); return; }
   const top = artists[0];
@@ -1786,14 +1899,21 @@ function renderJob() {
 
   // tracks: cover, name and a searching / found graphic
   const ul = $("jTracks");
-  if (ul._job !== j.id || ul.children.length !== j.tracks.length) {
-    ul._job = j.id;
-    ul.innerHTML = j.tracks.map((t, i) => `<li class="row-i tr" data-i="${i}">
+  // songs you already had go to the bottom (on this screen only), under a small heading
+  const had = j.tracks.map((t, i) => t.had ? i : -1).filter(i => i >= 0);
+  const order = j.tracks.map((t, i) => i).filter(i => !j.tracks[i].had).concat(had);
+  const sig = j.id + ":" + j.tracks.length + ":" + had.length;
+  if (ul._sig !== sig) {
+    ul._sig = sig;
+    const row = i => { const t = j.tracks[i]; return `<li class="row-i tr" data-i="${i}">
       <span class="thumbwrap">${t.thumb ? `<img src="${esc(t.thumb)}" loading="lazy" alt="" style="display:block">` : '<div class="art">♪</div>'}</span>
-      <div class="t"><b></b><span></span></div><div class="st"></div></li>`).join("");
+      <div class="t"><b></b><span></span></div><div class="st"></div></li>`; };
+    ul.innerHTML = order.map((i, n) => (had.length && n === order.length - had.length && had.length < order.length
+      ? `<li class="had-sep">Already in your library · ${had.length}</li>` : "") + row(i)).join("");
+    ul._els = {}; for (const li of ul.querySelectorAll("li[data-i]")) ul._els[li.dataset.i] = li;
   }
   j.tracks.forEach((t, i) => {
-    const li = ul.children[i]; if (!li) return;
+    const li = ul._els[i]; if (!li) return;
     const playing = !!t.file && t.file === player.file;
     const key = t.state + "|" + t.detail + "|" + (t.state === "later" ? Math.ceil((t.retry_at * 1000 - Date.now()) / 60000) : "") + "|" + (t.bytes || 0) + "|" + (t.speed || 0) + "|" + (t.file || "") + "|" + playing + "|" + (t.retried || 0) + "|" + (t.loosened || "");
     if (li._k === key) return; li._k = key;
@@ -2527,6 +2647,49 @@ function songActions(s, inPlaylist, opts = {}) {
   $("acMenu").onclick = e => { const b = e.target.closest("button"); if (!b) return; closeSheets(); items[+b.dataset.n][2](); };
   openSheet("actSheet");
 }
+// the quality to aim for when retrying a download: bitrate, sample rate, bit depth ("Any" = no limit)
+const REDO_KBPS = [[0, "Any"], [320, "320"], [700, "700"], [1000, "1000"], [1400, "1400"]];
+const REDO_RATE = [[0, "Any"], [44100, "44.1"], [48000, "48"], [96000, "96"], [192000, "192"]];
+const REDO_BITS = [[0, "Any"], [16, "16-bit"], [24, "24-bit"]];
+function redoPicker(el, v, onChange) {
+  el.innerHTML = `<label class="mini-l">Bitrate at least (kbps)</label><div class="chips" data-k="kbps"></div>
+    <label class="mini-l">Sample rate at least (kHz)</label><div class="chips" data-k="rate"></div>
+    <label class="mini-l">Bit depth at least</label><div class="chips" data-k="bits"></div><p class="help" style="margin:10px 0 0"></p>`;
+  const help = () => { el.querySelector(".help").textContent = !v.kbps && !v.rate && !v.bits
+    ? "Any: just a better copy than the one you have."
+    : `Only files that say they're at least ${redoText(v)} are used. ${v.rate > 48000 || v.bits > 16 || v.kbps > 320 ? "That means lossless files only (FLAC and similar). " : ""}Your usual highest-quality limit doesn't apply.`; };
+  for (const [k, opts] of [["kbps", REDO_KBPS], ["rate", REDO_RATE], ["bits", REDO_BITS]])
+    chipsOne(el.querySelector(`[data-k="${k}"]`), opts.map(([a, b]) => [String(a), b]), String(v[k] || 0), x => { v[k] = +x; help(); onChange && onChange(v); });
+  help();
+}
+const redoText = v => [v.kbps && `${v.kbps} kbps`, v.rate && `${khzNum(v.rate)}`, v.bits && `${v.bits}-bit`].filter(Boolean).join(" / ");
+async function redoSend(s, reason, target) {
+  try {
+    await api("/api/redownload", {f: s.file, reason, target});
+    toast(target ? `Retrying “${s.title}” at ${redoText(target)} or better` : `Retrying the download of “${s.title}”`);
+    state = await api("/api/state"); route();
+  } catch (e) { toast(e.status === 409 ? "That's already being retried" : e.message); }
+}
+async function redoQuality(s) {
+  let cfgNow = settings;
+  if (!cfgNow) try { cfgNow = await api("/api/settings"); } catch { cfgNow = {quality: {}}; }
+  const q = cfgNow.quality || {}, v = {kbps: q.redo_kbps || 0, rate: q.redo_rate || 0, bits: q.redo_bits || 0};
+  if (q.redo_default) return redoSend(s, "quality", v.kbps || v.rate || v.bits ? v : null);   // your default: no questions
+  $("rdNow").textContent = s.qtext ? `This copy: ${s.qtext}` : "Pick the lowest quality you'd accept. The old copy is deleted once the new one is in.";
+  redoPicker($("rdPick"), v);
+  $("rdDef").checked = false;
+  $("rdGo").onclick = async () => {
+    closeSheets();
+    if ($("rdDef").checked) {   // keep it as the default from now on
+      try {
+        await api("/api/settings", {quality: {redo_default: true, redo_kbps: v.kbps, redo_rate: v.rate, redo_bits: v.bits}});
+        if (settings) Object.assign(settings.quality, {redo_default: true, redo_kbps: v.kbps, redo_rate: v.rate, redo_bits: v.bits});
+      } catch {}
+    }
+    redoSend(s, "quality", v.kbps || v.rate || v.bits ? {...v} : null);
+  };
+  openSheet("redoSheet");
+}
 // get a better copy of a song you have: from someone else, avoiding what was wrong with this one
 function redownload(s) {
   const R = [["censored", "It's censored or a clean version"], ["version", "It's the wrong version"],
@@ -2535,11 +2698,8 @@ function redownload(s) {
     html: `<div class="t"><b style="font-weight:600">${esc(l)}</b></div>`})),
     async key => {
       closeSheets();
-      try {
-        await api("/api/redownload", {f: s.file, reason: key});
-        toast(`Retrying the download of “${s.title}”`);
-        state = await api("/api/state"); route();
-      } catch (e) { toast(e.status === 409 ? "That's already being retried" : e.message); }
+      if (key === "quality") return setTimeout(() => redoQuality(s), 250);   // ask what quality to aim for
+      redoSend(s, key);
     });
 }
 async function addToPlaylist(s) {
@@ -3307,6 +3467,24 @@ async function loadSettings() {
       : `Every file must be at least ${k} kbps, FLAC included. Files that don't say their bitrate aren't turned away.`;
   };
   mkv(); mk.oninput = () => { q.min_kbps = KBS[+mk.value]; mkv(); };
+  // second search: how low it may go when a song wasn't found the first time
+  chipsOne($("fSecTier"), [["", "Same as above"], ...TIERS.filter(([v]) => !["hires"].includes(v))], q.second_min_tier || "", v => { q.second_min_tier = v; secHelp(); });
+  const sk = $("fSecKb");
+  sk.value = KBS.reduce((best, v, i) => Math.abs(v - (q.second_min_kbps || 0)) < Math.abs(KBS[best] - (q.second_min_kbps || 0)) ? i : best, 0);
+  const secHelp = () => {
+    const k = KBS[+sk.value], tierL = (TIERS.find(([v]) => v === q.second_min_tier) || [, ""])[1];
+    $("fSecKbV").textContent = k ? `${k.toLocaleString()} kbps` : "Off";
+    $("fSecHelp").textContent = !q.second_min_tier && !k
+      ? "The automatic second search uses the same rules as the first."
+      : `If a song isn't found, the automatic second search (a few minutes later) also accepts files down to ${[tierL && (/^\d/.test(tierL) ? tierL + " kbps MP3/AAC" : tierL), k && k.toLocaleString() + " kbps"].filter(Boolean).join(", at least ")}.`;
+  };
+  secHelp(); sk.oninput = () => { q.second_min_kbps = KBS[+sk.value]; secHelp(); };
+  // retry download at a set quality
+  $("fRedoDef").checked = !!q.redo_default;
+  const redoMore = () => $("fRedoMore").classList.toggle("hidden", !$("fRedoDef").checked);
+  $("fRedoDef").onchange = () => { q.redo_default = $("fRedoDef").checked; redoMore(); checkDirty(); }; redoMore();
+  redoPicker($("fRedoPick"), {kbps: q.redo_kbps || 0, rate: q.redo_rate || 0, bits: q.redo_bits || 0},
+    v => { q.redo_kbps = v.kbps; q.redo_rate = v.rate; q.redo_bits = v.bits; checkDirty(); });
 
   const fm = $("fFormats");
   const draw = () => fm.innerHTML = FORMATS.map(f => `<button class="chip ${q.formats.includes(f) ? "on" : ""}" data-f="${f}">${f.toUpperCase()}</button>`).join("");
