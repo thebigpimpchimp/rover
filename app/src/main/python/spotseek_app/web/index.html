@@ -568,7 +568,7 @@
   .trk .ok { color: var(--ok); font-size: calc(12px * var(--ts, 1)); font-weight: max(300, calc(600 - var(--wd, 0))); flex: none; }
   .trk .d { color: var(--dim); font-size: calc(13px * var(--ts, 1)); flex: none; font-variant-numeric: tabular-nums; }
 
-  .pl-head { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 0 0 14px; }
+  .pl-head { display: flex; flex-direction: column; align-items: center; gap: 14px; margin: 30px 0 16px; }   /* room between the top bar and the cover */
   .pl-cover { position: relative; width: 62%; max-width: 240px; aspect-ratio: 1; border-radius: 5px; overflow: hidden; background: var(--card2);
     box-shadow: 0 14px 36px rgba(0,0,0,.5); display: grid; place-items: center; color: var(--dim); }
   .pl-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -749,32 +749,32 @@
   #fpShuffle.on1::after { content: ""; position: absolute; left: 50%; bottom: 5px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: #8fb8ff; }
   #fp:not(.det) #fpRepeat, #fp.det #fpQueueBtn { display: none; }
   /* details: tap the cover and it turns into every number about the song */
-  .fp-det { display: none; position: absolute; inset: 0; flex-direction: column; gap: 8px; padding: 4px 0; overflow: hidden; }
+  .fp-det { display: none; position: absolute; inset: 0; flex-direction: column; justify-content: safe center; gap: calc(8px * var(--dk, 1)); padding: 4px 0; overflow: hidden; }
   #fp.det .fp-det { display: flex; animation: detIn .28s ease; }
   #fp.det #fpArt, #fp.det .fp-meta { display: none; }
   #fp.det .fp-art { align-items: stretch; padding-top: 10px; }
   @keyframes detIn { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
-  .det-track { display: flex; gap: 12px; align-items: center; background: #0e1320; border: 1px solid rgba(143, 184, 255, .3); border-radius: 16px; padding: 11px; }
-  .det-track img { width: 66px; height: 66px; border-radius: 10px; object-fit: cover; flex: none; background: var(--card2); }
-  .det-track .k { font: 10.5px ui-monospace, monospace; color: #8792a8; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .det-track b { display: block; font-size: calc(17px * var(--ts, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .det-track span { display: block; font-size: calc(13px * var(--ts, 1)); color: #a9b4cc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .det-track { display: flex; gap: 12px; align-items: center; background: #0e1320; border: 1px solid rgba(143, 184, 255, .3); border-radius: 16px; padding: calc(11px * var(--dk, 1)); }
+  .det-track img { width: calc(66px * var(--dk, 1)); height: calc(66px * var(--dk, 1)); border-radius: 10px; object-fit: cover; flex: none; background: var(--card2); }
+  .det-track .k { font: calc(10.5px * var(--ts, 1) * var(--dk, 1)) ui-monospace, monospace; color: #8792a8; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .det-track b { display: block; font-size: calc(17px * var(--ts, 1) * var(--dk, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .det-track span { display: block; font-size: calc(13px * var(--ts, 1) * var(--dk, 1)); color: #a9b4cc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .det-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .det-grid div { background: rgba(16, 21, 31, .92); border: 1px solid rgba(143, 184, 255, .10); border-radius: 12px; padding: 8px 10px; font-family: ui-monospace, monospace; min-width: 0; }
-  .det-grid small { display: block; font-size: calc(9.5px * var(--ts, 1)); color: #8792a8; letter-spacing: .4px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .det-grid b { display: block; font-size: calc(17px * var(--ts, 1)); font-weight: max(300, calc(500 - var(--wd, 0))); color: #c9dbff; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .det-grid b i { font-style: normal; font-size: calc(10.5px * var(--ts, 1)); color: #8792a8; }
+  .det-grid div { background: rgba(16, 21, 31, .92); border: 1px solid rgba(143, 184, 255, .10); border-radius: 12px; padding: calc(8px * var(--dk, 1)) calc(10px * var(--dk, 1)); font-family: ui-monospace, monospace; min-width: 0; }
+  .det-grid small { display: block; font-size: calc(9.5px * var(--ts, 1) * var(--dk, 1)); color: #8792a8; letter-spacing: .4px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .det-grid b { display: block; font-size: calc(17px * var(--ts, 1) * var(--dk, 1)); font-weight: max(300, calc(500 - var(--wd, 0))); color: #c9dbff; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .det-grid b i { font-style: normal; font-size: calc(10.5px * var(--ts, 1) * var(--dk, 1)); color: #8792a8; }
   .det-kv { background: rgba(16, 21, 31, .92); border: 1px solid rgba(143, 184, 255, .10); border-radius: 14px; padding: 0 13px; }
-  .det-kv div { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; font-size: calc(13.5px * var(--ts, 1)); border-top: 1px solid rgba(143, 184, 255, .08); }
+  .det-kv div { display: flex; justify-content: space-between; gap: 10px; padding: calc(8px * var(--dk, 1)) 0; font-size: calc(13.5px * var(--ts, 1) * var(--dk, 1)); border-top: 1px solid rgba(143, 184, 255, .08); }
   .det-kv div:first-child { border-top: 0; }
   .det-kv span { color: #a9b4cc; flex: none; }
   .det-kv b { font-weight: max(300, calc(600 - var(--wd, 0))); text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .det-kv b.ok { color: #7ee2a8; }
-  .det-next { display: flex; align-items: center; gap: 10px; background: rgba(16, 21, 31, .95); border: 1px solid rgba(143, 184, 255, .14); border-radius: 18px; padding: 8px 12px; text-align: left; width: 100%; color: inherit; margin-top: auto; }
+  .det-next { display: flex; align-items: center; gap: 10px; background: rgba(16, 21, 31, .95); border: 1px solid rgba(143, 184, 255, .14); border-radius: 18px; padding: calc(8px * var(--dk, 1)) 12px; text-align: left; width: 100%; color: inherit; }
   .det-next img { width: 36px; height: 36px; border-radius: 8px; object-fit: cover; flex: none; background: var(--card2); }
   .det-next .t { flex: 1; min-width: 0; }
-  .det-next small { display: block; font-size: calc(11px * var(--ts, 1)); color: #8fb8ff; letter-spacing: .5px; }
-  .det-next b { display: block; font-size: calc(14.5px * var(--ts, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .det-next small { display: block; font-size: calc(11px * var(--ts, 1) * var(--dk, 1)); color: #8fb8ff; letter-spacing: .5px; }
+  .det-next b { display: block; font-size: calc(14.5px * var(--ts, 1) * var(--dk, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .det-next b span { color: #8792a8; font-weight: 400; }
   /* queue sheet */
   .fp-q { top: 22%; background: #0e1320; border-radius: 28px 28px 0 0; padding-top: 8px; border-top: 1px solid rgba(143, 184, 255, .12); }
@@ -3942,12 +3942,33 @@ function renderDetails() {
     <div class="det-kv">
       <div><span>Output</span><b>${output}</b></div>
       <div><span>Playing at</span>${playing}</div>
-      <div><span>Volume levelling</span><b>${out || lm === "off" ? "Off" : lm[0].toUpperCase() + lm.slice(1)}</b></div>
-      <div><span>Gapless</span><b>${gaplessOn() ? (gap.file ? "On · next song ready" : "On") : "Off"}</b></div>
+      <div data-r="vol"><span>Volume levelling</span><b>${out || lm === "off" ? "Off" : lm[0].toUpperCase() + lm.slice(1)}</b></div>
+      <div data-r="gap"><span>Gapless</span><b>${gaplessOn() ? (gap.file ? "On · next song ready" : "On") : "Off"}</b></div>
       <div><span>Source</span><b>${esc(src)}</b></div>
     </div>
     ${ns ? `<button class="det-next" id="detNext" type="button"><img src="${esc(artUrl(nf))}" onerror="this.src=BLANK" alt=""><span class="t"><small>UP NEXT · ${left} song${left === 1 ? "" : "s"}</small><b>${esc(ns.title)} <span>· ${esc(ns.artist)}</span></b></span><svg class="i" style="width:22px;color:#c9dbff;transform:rotate(180deg);flex:none"><use href="#i-chev"/></svg></button>` : ""}`;
+  requestAnimationFrame(fitDetails);
 }
+// The details have to fit the space the cover had, which depends on the phone's screen size and text size.
+// (They used to be drawn at one fixed size, so on taller text the Up next bar was pushed off the bottom and
+// cut off.) Now everything shrinks together just enough to fit; if that still isn't enough the two least
+// important lines step aside; and numbers too wide for their box get a little smaller instead of "…".
+function fitDetails() {
+  const d = $("fpDet"); if (!$("fp").classList.contains("det") || !d.firstElementChild) return;
+  const over = () => d.scrollHeight > d.clientHeight + 1;
+  let k = 1; d.style.setProperty("--dk", "1");
+  for (const r of d.querySelectorAll("[data-r]")) r.style.display = "";
+  // spare room: grow everything a little so there's no odd empty gap (content is centred, so any rest is split evenly)
+  const used = () => [...d.children].reduce((h, c) => h + c.offsetHeight, 0) + (d.children.length - 1) * 8 * k;
+  while (!over() && k < 1.12 && used() * (k + .02) / k < d.clientHeight - 8) { k += .02; d.style.setProperty("--dk", k.toFixed(2)); }
+  while (over() && k > .76) { k -= .03; d.style.setProperty("--dk", k.toFixed(2)); }
+  for (const r of ["vol", "gap"]) { if (!over()) break; const el = d.querySelector(`[data-r="${r}"]`); if (el) el.style.display = "none"; }
+  for (const b of d.querySelectorAll(".det-grid b")) {
+    b.style.fontSize = ""; let f = 1;
+    while (b.scrollWidth > b.clientWidth + 1 && f > .6) { f -= .06; b.style.fontSize = `calc(17px * var(--ts, 1) * var(--dk, 1) * ${f.toFixed(2)})`; }
+  }
+}
+addEventListener("resize", () => fitDetails());
 function setDetails(on) {
   $("fp").classList.toggle("det", on);
   if (on) renderDetails();
