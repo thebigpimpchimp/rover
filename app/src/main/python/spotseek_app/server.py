@@ -17,6 +17,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -79,6 +80,135 @@ def is_configured(c):
     return (c["spotify"].get("client_id", "") not in PLACEHOLDERS
             and c["soulseek"].get("username", "") not in PLACEHOLDERS
             and c["soulseek"].get("password", "") not in PLACEHOLDERS)
+
+
+# ---------- Deezer: free 30-second previews and "For you" recommendations ----------
+# Deezer's public API needs no account or key. Rover only uses it for short previews and for
+# finding similar music; downloads still go through Soulseek as usual.
+DZ_API = "https://api.deezer.com"
+_dz_cache, _dz_ids, _dz_lock = {}, {}, threading.Lock()
+
+
+def dz_get(path, ttl=3600):
+    """GET a Deezer API path, cached for ttl seconds. Raises on network trouble or a Deezer error."""
+    now = time.time()
+    with _dz_lock:
+        hit = _dz_cache.get(path)
+        if hit and now - hit[0] < ttl:
+            return hit[1]
+    req = urllib.request.Request(DZ_API + path, headers={"User-Agent": "Rover"})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        data = json.loads(r.read().decode("utf-8", "replace"))
+    if isinstance(data, dict) and data.get("error"):
+        raise LookupError(str(data["error"].get("message") or "Deezer error"))
+    with _dz_lock:
+        _dz_cache[path] = (now, data)
+        if len(_dz_cache) > 400:
+            for k in sorted(_dz_cache, key=lambda k: _dz_cache[k][0])[:100]:
+                _dz_cache.pop(k, None)
+    return data
+
+
+def dz_track_card(t):
+    al, ar = t.get("album") or {}, t.get("artist") or {}
+    return {"dz": t.get("id"), "title": t.get("title") or "", "artists": [ar.get("name") or ""],
+            "album": al.get("title") or "", "duration": t.get("duration") or 0,
+            "image": al.get("cover_medium") or al.get("cover") or "", "has_preview": bool(t.get("preview"))}
+
+
+def dz_find(artist, title, duration=0, isrc=""):
+    """Find a song on Deezer: by its ISRC code when Spotify gave one, otherwise by artist + title,
+    picking the closest length. Returns the Deezer track id or None."""
+    key = (isrc or "") + "|" + ss.norm(artist) + "|" + ss.norm(ss.clean_title(title))
+    if key in _dz_ids:
+        return _dz_ids[key]
+    found = None
+    if isrc:
+        try:
+            found = dz_get("/track/isrc:" + urllib.parse.quote(isrc), 86400).get("id")
+        except Exception:
+            found = None
+    if not found:
+        want_t, want_a = ss.norm(ss.clean_title(title)), ss.norm(artist)
+        for q in (f'artist:"{artist}" track:"{ss.clean_title(title)}"', f"{artist} {ss.clean_title(title)}"):
+            try:
+                items = dz_get("/search?" + urllib.parse.urlencode({"q": q, "limit": 10}), 86400).get("data") or []
+            except Exception:
+                items = []
+            good = [t for t in items if ss.norm(ss.clean_title(t.get("title") or "")) == want_t
+                    and want_a in ss.norm((t.get("artist") or {}).get("name") or "")] or \
+                   [t for t in items if want_t in ss.norm(t.get("title") or "")]
+            if good:
+                good.sort(key=lambda t: abs((t.get("duration") or 0) - (duration or 0)) if duration else 0)
+                found = good[0].get("id")
+                break
+    _dz_ids[key] = found
+    return found
+
+
+def dz_preview(q):
+    """A fresh preview link (Deezer's links expire, so this is asked for each time a preview plays)."""
+    tid = q.get("dz") or dz_find(q.get("artist", ""), q.get("title", ""), float(q.get("dur") or 0), q.get("isrc", ""))
+    if not tid:
+        return None
+    t = dz_get(f"/track/{int(tid)}", 600)
+    return t.get("preview") or None
+
+
+def foryou(seeds, owned):
+    """Rows of recommendations from the artists you play most.
+    owned(artist, title) says whether a song is already in your library."""
+    rows, seen_tracks, lib_artists = [], set(), set()
+    try:
+        for k, v in engine().library.songs.items():   # song keys start with the (normalised) artist
+            lib_artists.add(k.split("|", 1)[0])
+            lib_artists.update(ss.norm(x) for x in (v.get("artists") or []))
+    except Exception:
+        pass
+
+    def tracks_of(items, limit=14, skip_artist=None):
+        out = []
+        for t in items:
+            c = dz_track_card(t)
+            k = ss.norm(c["artists"][0]) + "|" + ss.norm(ss.clean_title(c["title"]))
+            if k in seen_tracks or owned(c["artists"][0], c["title"]) or not c["has_preview"]:
+                continue
+            if skip_artist and ss.norm(c["artists"][0]) == ss.norm(skip_artist):
+                continue
+            seen_tracks.add(k)
+            out.append(c)
+            if len(out) >= limit:
+                break
+        return out
+
+    def artist_id(name):
+        items = dz_get("/search/artist?" + urllib.parse.urlencode({"q": name, "limit": 5}), 86400).get("data") or []
+        best = next((a for a in items if ss.norm(a.get("name") or "") == ss.norm(name)), None)
+        return (best or {}).get("id")
+
+    for i, name in enumerate(seeds[:3]):
+        try:
+            aid = artist_id(name)
+            if not aid:
+                continue
+            radio = tracks_of(dz_get(f"/artist/{aid}/radio?limit=40", 6 * 3600).get("data") or [], skip_artist=name)
+            if radio:
+                rows.append({"kind": "tracks", "title": f"Because you listen to {name}", "items": radio})
+            if i < 2:
+                rel = [a for a in (dz_get(f"/artist/{aid}/related?limit=20", 86400).get("data") or [])
+                       if ss.norm(a.get("name") or "") not in lib_artists][:12]
+                if rel:
+                    rows.append({"kind": "artists", "title": f"Artists like {name}",
+                                 "items": [{"name": a.get("name"), "image": a.get("picture_medium") or ""} for a in rel]})
+        except Exception:
+            continue
+    try:
+        chart = tracks_of(dz_get("/chart/0/tracks?limit=50", 6 * 3600).get("data") or [], limit=16)
+        if chart:
+            rows.append({"kind": "tracks", "title": "Popular right now", "items": chart})
+    except Exception:
+        pass
+    return rows
 
 
 def spotify(c=None):
@@ -286,6 +416,203 @@ def list_dirs(path):
     rel = os.path.relpath(path, root)
     return {"path": path, "root": root, "label": "Internal storage" + ("" if rel == "." else "/" + rel),
             "parent": None if path == root else os.path.dirname(path), "dirs": dirs}
+
+
+# ───────────────────────────── synced lyrics ─────────────────────────────
+# Lyrics come from (in order) a .lrc file next to the song, lyrics saved in the song's own tags, or LRCLIB
+# (lrclib.net, a free public library of timed lyrics). Whatever is found is saved, so a song only goes online once.
+LYR_DIR = os.path.join(eng.DATA_DIR, "lyrics")
+LRC_TIME = re.compile(r"\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\]")
+
+
+def _lyr_tags(path):
+    try:
+        import mutagen
+        f = mutagen.File(path)
+        tags = getattr(f, "tags", None)
+        if not tags:
+            return ""
+        for k, v in list(tags.items()):
+            key = str(k).lower()
+            if key.startswith("uslt") or key in ("lyrics", "unsyncedlyrics", "syncedlyrics", "\xa9lyr", "lyrics-xxx"):
+                if isinstance(v, (list, tuple)):
+                    v = v[0] if v else ""
+                v = getattr(v, "text", v)
+                if isinstance(v, (list, tuple)):
+                    v = v[0] if v else ""
+                if isinstance(v, bytes):
+                    v = v.decode("utf-8", "ignore")
+                v = str(v).strip()
+                if v:
+                    return v
+    except Exception:
+        pass
+    return ""
+
+
+def _lrclib(artist, title, album, dur):
+    """Find a song on LRCLIB, trying hard to get the timed version: the exact title, then the title without
+    "- 2024 Remaster", "(feat. …)" and the like, then just the main artist, then a wider search. Plain
+    (untimed) lyrics are only used if no timed version turns up anywhere."""
+    def get(url):
+        req = urllib.request.Request(url, headers={"User-Agent": "Rover (https://github.com/thebigpimpchimp/rover)"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return json.loads(r.read().decode("utf-8"))
+    base = "https://lrclib.net/api/"
+    main = re.split(r"\s*(?:,|&| feat\.? | ft\.? | featuring | x | with )\s*", artist or "", maxsplit=1, flags=re.I)[0].strip() or artist
+    short = ss.clean_title(title) or title
+    names, seen = [], set()
+    for a_, t_ in ((artist, title), (artist, short), (main, short)):
+        if a_ and t_ and (a_.lower(), t_.lower()) not in seen:
+            seen.add((a_.lower(), t_.lower())); names.append((a_, t_))
+    plain = None
+
+    def near(h):
+        return not dur or abs((h.get("duration") or 0) - dur) <= 10
+
+    for a_, t_ in names:
+        for with_album in ((True, False) if album else (False,)):
+            q = {"artist_name": a_, "track_name": t_}
+            if with_album:
+                q["album_name"] = album
+            if dur:
+                q["duration"] = int(round(dur))
+            try:
+                hit = get(base + "get?" + urllib.parse.urlencode(q))
+            except urllib.error.HTTPError as e:
+                if e.code != 404:
+                    raise
+                hit = None
+            if hit and hit.get("syncedLyrics"):
+                return hit
+            if hit and hit.get("instrumental") and not plain:
+                plain = hit
+            if hit and hit.get("plainLyrics") and (not plain or not plain.get("plainLyrics")):
+                plain = hit
+    # no timed match yet: search more widely and take the closest length
+    found = []
+    for a_, t_ in names:
+        for params in ({"artist_name": a_, "track_name": t_}, {"q": f"{a_} {t_}"}):
+            try:
+                found += get(base + "search?" + urllib.parse.urlencode(params)) or []
+            except Exception:
+                pass
+        if any(h.get("syncedLyrics") and near(h) for h in found):
+            break
+    want = ss.norm(short)
+    def ok(h):   # the same song (not a different one that happens to share words)
+        n = ss.norm(ss.clean_title(h.get("trackName") or h.get("name") or ""))
+        return near(h) and (n == want or want in n or n in want)
+    synced = [h for h in found if h.get("syncedLyrics") and ok(h)]
+    if synced:
+        return min(synced, key=lambda h: abs((h.get("duration") or 0) - (dur or 0)))
+    if not plain:
+        texts = [h for h in found if h.get("plainLyrics") and ok(h)]
+        plain = min(texts, key=lambda h: abs((h.get("duration") or 0) - (dur or 0))) if texts else None
+    return plain
+
+
+def song_lyrics(path, artist, title, album, dur, fresh=False):
+    key = hashlib.sha1(f"{(artist or '').lower()}|{(title or '').lower()}|{int(dur or 0) // 3}".encode()).hexdigest()
+    cache = os.path.join(LYR_DIR, key + ".json")
+    if path:
+        lrc = os.path.splitext(path)[0] + ".lrc"
+        try:
+            if os.path.isfile(lrc):
+                with open(lrc, encoding="utf-8", errors="ignore") as fh:
+                    return {"synced": fh.read(), "plain": "", "source": "file"}
+        except OSError:
+            pass
+        t = _lyr_tags(path)
+        if t and LRC_TIME.search(t):
+            return {"synced": t, "plain": "", "source": "tags"}
+        tag_plain = t
+    else:
+        tag_plain = ""
+    old = ss.read_json_safely(cache, None) if os.path.isfile(cache) else None
+    # timed lyrics are kept for good; untimed or missing ones are looked for again after 3 days
+    if old and not fresh and (old.get("synced") or time.time() - old.get("at", 0) < 3 * 86400):
+        if not old.get("synced") and tag_plain and not old.get("plain"):
+            old = dict(old, plain=tag_plain, source="tags")
+        return old
+    if not (artist and title) or engine().offline:   # offline mode: only lyrics already on the phone
+        return old or {"synced": "", "plain": tag_plain, "source": "tags" if tag_plain else ""}
+    try:
+        hit = _lrclib(artist, title, album, dur)
+    except Exception:
+        if old or tag_plain:
+            return old or {"synced": "", "plain": tag_plain, "source": "tags"}
+        raise
+    if hit and not hit.get("syncedLyrics") and tag_plain:
+        hit = dict(hit, plainLyrics=hit.get("plainLyrics") or tag_plain)
+    if not hit and tag_plain:
+        hit = {"plainLyrics": tag_plain}
+    out = {"synced": (hit or {}).get("syncedLyrics") or "", "plain": (hit or {}).get("plainLyrics") or "",
+           "instrumental": bool((hit or {}).get("instrumental")), "source": "lrclib" if hit else "", "at": time.time()}
+    os.makedirs(LYR_DIR, exist_ok=True)
+    ss.write_json_atomically(cache, out)
+    return out
+
+
+def rank_search(query, res):
+    """Put the most likely results first. Spotify no longer tells apps how popular artists and songs are, so
+    this asks Deezer (fan counts for artists, a popularity rank for songs). An artist with a handful of fans
+    who happens to share a hit song's name then comes after the song instead of being the top result."""
+    import math
+    res.setdefault("tracks", []); res.setdefault("artists", []); res.setdefault("albums", [])
+    qn = ss.norm(query)
+    fans, ranks = {}, {}
+    try:
+        for a in (dz_get("/search/artist?" + urllib.parse.urlencode({"q": query, "limit": 25})) or {}).get("data") or []:
+            k = ss.norm(a.get("name") or "")
+            fans[k] = max(fans.get(k, 0), int(a.get("nb_fan") or 0))
+    except Exception:
+        pass
+    try:
+        for t in (dz_get("/search?" + urllib.parse.urlencode({"q": query, "limit": 25})) or {}).get("data") or []:
+            k = (ss.norm(ss.clean_title(t.get("title") or "")), ss.norm((t.get("artist") or {}).get("name") or ""))
+            ranks[k] = max(ranks.get(k, 0), int(t.get("rank") or 0))
+    except Exception:
+        pass
+
+    def a_pop(a):   # 0..1
+        if a.get("popularity") is not None:
+            return a["popularity"] / 100
+        f = fans.get(ss.norm(a["name"]))
+        if f is None and a.get("followers") is not None:
+            f = a["followers"]
+        return None if f is None else min(1.0, math.log10(f + 1) / 7)
+
+    def t_pop(t):
+        if t.get("popularity") is not None:
+            return t["popularity"] / 100
+        r = ranks.get((ss.norm(ss.clean_title(t["title"])), ss.norm(t["artists"][0] if t["artists"] else "")))
+        return None if r is None else min(1.0, r / 1_000_000)
+
+    def fit(name):   # how well a name matches what was typed
+        n = ss.norm(name)
+        return 1.0 if n == qn else .85 if n and (n in qn or qn in n) else .55
+
+    arts = res["artists"]
+    for i, a in enumerate(arts):
+        p = a_pop(a)
+        a["_s"] = (p if p is not None else max(0.0, .5 - i * .05)) * fit(a["name"])
+    tracks = res["tracks"]
+    for i, t in enumerate(tracks):
+        p = t_pop(t)
+        t["_s"] = (p if p is not None else max(0.0, .5 - i * .05)) * fit(ss.clean_title(t["title"]))
+    arts.sort(key=lambda a: -a["_s"])
+    tracks.sort(key=lambda t: -t["_s"])
+    top = None
+    if arts or tracks:
+        if tracks and (not arts or tracks[0]["_s"] >= arts[0]["_s"]):
+            top = {"type": "track", "id": tracks[0]["id"]}
+        else:
+            top = {"type": "artist", "id": arts[0]["id"]}
+    for x in arts + tracks:
+        x.pop("_s", None)
+    res["top"] = top
+    return res
 
 
 def library_file(path):
@@ -559,6 +886,10 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/playlists":
                 c = cfg()
                 sp = spotify(c)
+                try:
+                    engine().poke_auto()   # opening your playlists also checks auto-download playlists for new songs
+                except Exception:
+                    pass
                 stale = False
                 if PLAYLIST_CACHE["data"] is None or time.time() - PLAYLIST_CACHE["at"] > 120 \
                         or "refresh" in self.path:
@@ -618,6 +949,10 @@ class Handler(BaseHTTPRequestHandler):
                 if LIKED_CACHE["data"] is None or time.time() - LIKED_CACHE["at"] > 120 or "refresh" in self.path:
                     try:
                         LIKED_CACHE.update(at=time.time(), data=sp.liked_tracks())
+                        try:
+                            engine().auto_saw("liked", LIKED_CACHE["data"])   # new liked songs queue straight away
+                        except Exception:
+                            pass
                     except ss.NeedLogin:
                         raise
                     except Exception as e:
@@ -638,8 +973,29 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"name": q.get("name", ""), "files": engine().playlist_songs(q.get("name", ""))})
             if path == "/api/albums":
                 return self.send_json(spotify().search_albums(q.get("q", "")) if q.get("q", "").strip() else [])
+            if path == "/api/lyrics":
+                try:
+                    return self.send_json(song_lyrics(library_file(q.get("f")), q.get("artist", ""), q.get("title", ""),
+                                                      q.get("album", ""), float(q.get("dur") or 0)))
+                except Exception as e:
+                    return self.send_json({"error": f"Couldn't get lyrics ({e})"})
+            if path == "/api/preview":   # a free 30-second preview from Deezer
+                try:
+                    url = dz_preview(q)
+                except Exception:
+                    return self.send_json({"url": None, "error": "offline"}, 503)
+                return self.send_json({"url": url})
             if path == "/api/search":
-                return self.send_json(spotify().search(q["q"]) if q.get("q", "").strip() else {"artists": [], "albums": []})
+                if not q.get("q", "").strip():
+                    return self.send_json({"artists": [], "albums": [], "tracks": []})
+                res = rank_search(q["q"].strip(), spotify().search(q["q"]))
+                e = engine()
+                with e.lock:
+                    for t in res["tracks"]:
+                        k = e.library.find(ss.Track(id=t["id"], title=t["title"], artists=t["artists"],
+                                                    album=t["album"], duration=t["duration"], art_url=None))
+                        t["file"] = e.library.path_for(k) if k else None
+                return self.send_json(res)
             if path == "/api/artist":
                 sp = spotify()
                 a = sp.artist(q["id"])
@@ -655,20 +1011,49 @@ class Handler(BaseHTTPRequestHandler):
                         t["file"] = e.library.path_for(k) if k else None
                 a["popular"] = top
                 return self.send_json(a)
+            if path == "/api/search_playlists":
+                # public playlists for Search: people's Spotify playlists, plus Deezer's (editorial ones and charts too)
+                # page (0, 1, 2…) is for the full-screen list, which loads more as you scroll
+                term = q.get("q", "").strip()
+                page = max(0, min(20, int(q.get("page", 0) or 0)))
+                out = {"spotify": [], "deezer": []}
+                if term:
+                    try:
+                        out["spotify"] = spotify().search_playlists(term, page * 10)
+                    except Exception:
+                        pass
+                    try:
+                        for p in (dz_get("/search/playlist?" + urllib.parse.urlencode({"q": term, "limit": 10, "index": page * 10})).get("data") or []):
+                            if p and p.get("id") and (p.get("nb_tracks") or 0) > 0:
+                                out["deezer"].append({"id": f"dz:{p['id']}", "name": p.get("title") or "",
+                                                      "owner": (p.get("user") or {}).get("name") or "Deezer",
+                                                      "image": p.get("picture_medium") or p.get("picture") or "",
+                                                      "total": p.get("nb_tracks") or 0, "source": "deezer"})
+                    except Exception:
+                        pass
+                return self.send_json(out)
             if path == "/api/playlist_preview":
-                # the playlist's songs from Spotify, before any test search or download
-                sp = spotify()
-                tracks = sp.playlist_tracks(q["id"])
+                # the playlist's songs (Spotify, or a public Deezer playlist from Search), before any test search or download
+                if q["id"].startswith("dz:"):
+                    tracks = ss.deezer_playlist_tracks(q["id"])
+                else:
+                    sp = spotify()
+                    tracks = sp.playlist_tracks(q["id"])
                 e = engine()
+                try:
+                    e.auto_saw(q["id"], tracks)   # opened an auto-download playlist: queue anything new right now
+                except Exception:
+                    pass
                 out = []
                 with e.lock:
                     e.library.remember_tracks(q["id"], tracks)
                     for t in tracks:
                         k = e.library.find(t)
-                        out.append({"title": t.title, "artists": ", ".join(t.artists), "album": t.album,
+                        out.append({"id": t.id, "alist": list(t.artists), "title": t.title, "artists": ", ".join(t.artists), "album": t.album,
                                     "duration": t.duration, "image": t.thumb or t.art_url,
                                     "file": e.library.path_for(k) if k else None})
-                return self.send_json({"tracks": out, "auto": q["id"] in e.auto_ids()})
+                return self.send_json({"tracks": out, "auto": q["id"] in e.auto_ids(), "auto_status": e.auto_status(q["id"]),
+                                       "auto_ok": not q["id"].startswith("dz:")})   # auto-download watches Spotify playlists only
             if path == "/api/album_check":
                 # one of your albums: find it on Spotify and say which of its songs you don't have yet
                 sp = spotify()
@@ -789,6 +1174,17 @@ class Handler(BaseHTTPRequestHandler):
                 PLAYLIST_CACHE["data"] = None
                 LIKED_CACHE["data"] = None
                 return self.send_json({"ok": True})
+            if path == "/api/foryou":
+                seeds = [str(x) for x in (data.get("seeds") or []) if x][:3]
+                lib = engine().library
+
+                def owned(artist, title):
+                    k = eng.song_key(artist, title)
+                    return k in lib.songs and lib._alive(k)
+                try:
+                    return self.send_json({"rows": foryou(seeds, owned)})
+                except Exception as e:
+                    return self.send_json({"rows": [], "error": str(e)}, 503)
             if path == "/api/start":
                 ok = engine().add_playlist(data["id"], data["name"], data.get("image"),
                                            bool(data.get("dry_run")), bool(data.get("from_test")),
@@ -831,6 +1227,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/schedule_now":
                 engine().ignore_schedule()   # download now; the schedule applies again once the queue is empty
                 return self.send_json({"ok": True})
+            if path == "/api/offline":   # Settings › Offline mode
+                engine().set_offline(bool(data.get("on")))
+                return self.send_json({"ok": True, "on": engine().offline})
             if path == "/api/network":
                 # the Android app: the phone switched between Wi-Fi and mobile data
                 engine().set_network(bool(data.get("mobile")))
@@ -926,6 +1325,64 @@ def port_in_use():
         return s.connect_ex((HOST, PORT)) == 0
 
 
+def offline_keeper():
+    """In the background, while online: save a picture of every artist you have a song by, and the
+    release date of every album you have a song from, so both still show when you're offline.
+    Each is only looked up once; a failed lookup (offline) just waits for the next round."""
+    time.sleep(20)
+    while True:
+        try:
+            c = cfg()
+            if is_configured(c) and spotify(c).logged_in and not engine().offline:
+                e = engine()
+                with e.lock:
+                    songs = list(e.library.songs.items())
+                # artist pictures (the same ones the Artists page shows), kept on the phone
+                names, seen = [], set()
+                for k, v in songs:
+                    stem = os.path.splitext(os.path.basename(v.get("path") or ""))[0]
+                    for n in (v.get("artists") or [stem.split(" - ", 1)[0] if " - " in stem else ""])[:3]:
+                        if n and n.lower() not in seen:
+                            seen.add(n.lower()); names.append((n, v.get("artist_id") if n == (v.get("artists") or [n])[0] else None))
+                known = pic_index()["artists"]
+                for n, aid in names:
+                    p = os.path.join(PIC_DIR, hashlib.sha1((known.get(n.lower()) or "-").encode()).hexdigest() + ".jpg")
+                    if known.get(n.lower()) == "" or os.path.exists(p):
+                        continue   # no picture exists, or it's already saved
+                    if artist_picture(n, aid) is None and n.lower() not in known:
+                        break      # offline: try again next round
+                    time.sleep(0.4)
+                # album release dates for songs that don't have one yet
+                todo = {}
+                for k, v in songs:
+                    if v.get("album") and not v.get("album_date"):
+                        stem = os.path.splitext(os.path.basename(v.get("path") or ""))[0]
+                        artist = (v.get("artists") or [stem.split(" - ", 1)[0] if " - " in stem else ""])[0]
+                        todo.setdefault((v["album"], artist), []).append(k)
+                tried = pic_index().setdefault("dates_tried", {})
+                sp = spotify(c)
+                for (album, artist), keys in list(todo.items())[:60]:
+                    tk = (album + "|" + artist).lower()
+                    if tried.get(tk, 0) > time.time() - 7 * 86400:
+                        continue   # looked for it recently and Spotify didn't know it
+                    try:
+                        d = sp.album_date(album, artist)
+                    except Exception:
+                        break      # offline or not logged in
+                    tried[tk] = time.time()
+                    if d:
+                        with e.lock:
+                            for k in keys:
+                                if k in e.library.songs:
+                                    e.library.songs[k]["album_date"] = d
+                            e.library.save()
+                    time.sleep(0.4)
+                save_pic_index()
+        except Exception:
+            pass
+        time.sleep(30 * 60)
+
+
 def main():
     open_browser = "--no-open" not in sys.argv
     if port_in_use():  # already running: just show it
@@ -936,6 +1393,7 @@ def main():
     ensure_config()   # (the app keeps the phone's CPU and Wi-Fi awake itself)
     if is_configured(cfg()):
         engine()  # resumes any playlists that were still downloading
+    threading.Thread(target=offline_keeper, daemon=True).start()
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     server.daemon_threads = True
     print(f"spotseek is running at {APP_URL}")

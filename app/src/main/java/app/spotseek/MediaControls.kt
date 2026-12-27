@@ -27,7 +27,7 @@ class MediaControls private constructor(private val ctx: Context) {
 
     companion object {
         private const val CHANNEL = "media"; private const val ID = 2
-        const val ACTION_SHUFFLE = "rover.shuffle"; const val ACTION_LIKE = "rover.like"
+        const val ACTION_SHUFFLE = "rover.shuffle"; const val ACTION_LIKE = "rover.like"; const val ACTION_STAR = "rover.star"
         @Volatile private var inst: MediaControls? = null
         fun get(c: Context): MediaControls = inst ?: synchronized(this) { inst ?: MediaControls(c.applicationContext).also { inst = it } }
         fun existing(): MediaControls? = inst
@@ -47,6 +47,7 @@ class MediaControls private constructor(private val ctx: Context) {
     @Volatile private var artKey: String? = null
     @Volatile private var art: Bitmap? = null
     @Volatile private var liked = false
+    @Volatile private var starred = false
 
     init {
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Now playing", NotificationManager.IMPORTANCE_LOW).apply {
@@ -61,7 +62,7 @@ class MediaControls private constructor(private val ctx: Context) {
             override fun onSeekTo(pos: Long) = command("seek:${pos / 1000.0}")
             override fun onStop() = command("pause")
             override fun onCustomAction(action: String, extras: Bundle?) {
-                when (action) { ACTION_SHUFFLE -> command("shuffle"); ACTION_LIKE -> command("like") }
+                when (action) { ACTION_SHUFFLE -> command("shuffle"); ACTION_LIKE -> command("like"); ACTION_STAR -> command("star") }
             }
             // Android Auto / the media controls picked something to play
             override fun onPlayFromMediaId(mediaId: String, extras: Bundle?) = playFromId(mediaId)
@@ -93,11 +94,13 @@ class MediaControls private constructor(private val ctx: Context) {
                 c == "prev" -> NativePlayer.prev()
                 c == "shuffle" -> NativePlayer.toggleShuffle()
                 c == "like" -> like()
+                c == "star" -> star()
                 c.startsWith("seek:") -> NativePlayer.seekTo(((c.removePrefix("seek:").toDoubleOrNull() ?: 0.0) * 1000).toLong())
             }
         } else {
             MainActivity.sendCommand(c)
             if (c == "like") { liked = true; publish() }
+            if (c == "star") { starred = !starred; publish() }   // the page stars it and reports back
         }
     }
 
@@ -105,6 +108,19 @@ class MediaControls private constructor(private val ctx: Context) {
         val f = NativePlayer.current?.file ?: file
         if (f.isBlank()) return
         thread { if (RoverLibrary.like(f)) { liked = true; publish() } }
+    }
+
+    /** The star: favourite (or unfavourite) the song that's playing. */
+    private fun star() {
+        val f = NativePlayer.current?.file ?: file
+        if (f.isBlank()) return
+        val on = !starred
+        thread { if (RoverLibrary.setFavourite(f, on)) { starred = on; publish() } }
+    }
+
+    private fun refreshStar(f: String) {
+        if (f.isBlank()) { starred = false; return }
+        thread { val v = RoverLibrary.isFavourite(f); if (f == file && v != starred) { starred = v; publish() } }
     }
 
     private fun resumeRecent() {
@@ -156,6 +172,7 @@ class MediaControls private constructor(private val ctx: Context) {
         if (NativePlayer.active) return
         val f = o.optString("file")
         if (f != file) liked = false
+        if (o.has("starred")) starred = o.optBoolean("starred")
         title = o.optString("title"); artist = o.optString("artist"); album = o.optString("album"); file = f
         playing = o.optBoolean("playing"); shuffled = o.optBoolean("shuffled")
         posMs = (o.optDouble("pos", 0.0) * 1000).toLong(); durMs = (o.optDouble("dur", 0.0) * 1000).toLong()
@@ -166,8 +183,10 @@ class MediaControls private constructor(private val ctx: Context) {
 
     /** Called by NativePlayer. */
     fun showNative(s: NativePlayer.Song, isPlaying: Boolean, pos: Long, dur: Long, from: String, isShuffled: Boolean) {
-        if (s.file != file) liked = false
+        val changed = s.file != file
+        if (changed) liked = false
         title = s.title; artist = s.artist; album = from; file = s.file
+        if (changed) refreshStar(s.file)
         playing = isPlaying; posMs = pos; durMs = dur; shuffled = isShuffled
         loadArt(s.file, null)
         publish()

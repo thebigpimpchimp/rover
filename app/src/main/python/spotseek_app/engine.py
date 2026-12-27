@@ -202,6 +202,8 @@ class Library:
             s["album_total"] = track.album_total
         if getattr(track, "album_type", ""):
             s["album_type"] = track.album_type
+        if getattr(track, "album_date", ""):
+            s["album_date"] = track.album_date   # so album dates show even offline
         ids = [i for i in getattr(track, "artist_ids", []) if i]
         if ids:
             s["artist_id"] = ids[0]
@@ -219,6 +221,8 @@ class Library:
             k = t and t.artists and self.find(t)
             if k and not self.songs[k].get("artists"):
                 self.songs[k]["artists"] = list(t.artists)
+            if k and getattr(t, "album_date", "") and not self.songs[k].get("album_date"):
+                self.songs[k]["album_date"] = t.album_date
         self.counts_ver += 1
 
     def saved_count(self, pid):
@@ -323,6 +327,8 @@ class Library:
                 out[-1]["of"] = v["album_total"]   # Spotify knows best how many songs the album has
             if v.get("album_type"):
                 out[-1]["atype"] = v["album_type"]
+            if v.get("album_date"):
+                out[-1]["adate"] = v["album_date"]
         out.sort(key=lambda x: (x["artist"].lower(), x["title"].lower()))
         return out
 
@@ -908,7 +914,8 @@ class Engine:
     def add_playlist(self, pid, name, image=None, dry_run=False, from_test=False, only=None, one=None):
         with self.lock:
             j = self.jobs.get(pid)
-            if j and j["phase"] in ("loading", "running"):
+            stuck = j and j["phase"] == "loading" and time.time() - j.get("started", 0) > 180
+            if j and j["phase"] in ("loading", "running") and not stuck:
                 return False
             self.seq += 1
             self.jobs[pid] = {"id": pid, "name": name, "image": image, "dry_run": bool(dry_run), "seq": self.seq,
@@ -993,11 +1000,16 @@ class Engine:
         return path
 
     # ---- auto-download (optional, per playlist) ----
-    AUTO_EVERY = 10 * 60   # look for new songs every 10 minutes while spotseek runs
+    AUTO_EVERY = 4 * 60   # look for new or missing songs every 4 minutes while Rover runs
 
     def auto_ids(self):
         with self.lock:
             return list(self.auto)
+
+    def auto_status(self, pid):
+        with self.lock:
+            a = self.auto.get(pid) or {}
+            return {"checked": a.get("checked"), "result": a.get("result"), "ok": a.get("ok", True)} if a else None
 
     def _save_auto(self):
         with self.lock:
@@ -1016,26 +1028,61 @@ class Engine:
         if on:   # remember what's in the playlist now, so only songs added from here on download
             asyncio.run_coroutine_threadsafe(self._auto_seed(pid), self.loop)
 
+    def _auto_note(self, pid, msg, ok=True):
+        """Remember how the last check went, so the playlist page can say (and problems show up)."""
+        with self.lock:
+            a = self.auto.get(pid)
+            if a is not None:
+                a.update(checked=time.time(), result=msg, ok=ok)
+
     async def _auto_seed(self, pid):
         try:
             sp = self.get_spotify()
             snap = await self.loop.run_in_executor(None, sp.playlist_snapshot, pid)
-            tracks = await self.loop.run_in_executor(None, sp.playlist_tracks, pid)
-        except Exception:
+            tracks = await self.loop.run_in_executor(None, sp.any_playlist_tracks, pid)
+        except Exception as e:
+            self._auto_note(pid, f"Couldn't read the playlist yet ({e})", False)
+            self._save_auto()
             return   # try again at the next check
         with self.lock:
             a = self.auto.get(pid)
             if a is None:
                 return
             a.update(snapshot=snap, seen=[t.id for t in tracks], seeded=True)
+            self.library.remember_tracks(pid, tracks, snap)
+        self._auto_note(pid, "Watching for new songs")
         self._save_auto()
+        self.auto_saw(pid, tracks, snap)   # anything not on the phone yet: search for it now
+
+    def poke_auto(self):
+        """Look for new songs now (when you open your playlists), rather than waiting up to 10 minutes.
+        At most once a minute."""
+        if not self.auto or time.time() - getattr(self, "_auto_at", 0) < 60:
+            return
+        try:
+            asyncio.run_coroutine_threadsafe(self._auto_check(), self.loop)
+        except Exception:
+            pass
+
+    def _auto_missing(self, pid, a):
+        """Does this auto-download playlist have songs that aren't on the phone and are due a search?
+        Uses the song list Rover already keeps, so it needn't ask Spotify when nothing's missing."""
+        with self.lock:
+            known = (self.library.pl_tracks.get(pid) or {}).get("t")
+            if not known:
+                return True   # no list kept yet: read it
+            tried, now = a.get("tried") or {}, time.time()
+            return any(not self.library.find(SimpleNamespace(id=i, artist=ar, title=ti))
+                       and now - tried.get(i, 0) > self.AUTO_RETRY_GAP for i, ar, ti in known)
 
     async def _auto_check(self):
+        self._auto_at = time.time()
         for pid in self.auto_ids():
             with self.lock:
                 a = dict(self.auto.get(pid) or {})
-                busy = (self.jobs.get(pid) or {}).get("phase") in ("loading", "running")
-            if not a or busy:
+                jj = self.jobs.get(pid) or {}
+                loading = jj.get("phase") == "loading" and time.time() - jj.get("started", 0) < 180
+            if not a or loading:
                 continue
             if not a.get("seeded"):
                 await self._auto_seed(pid)
@@ -1043,23 +1090,104 @@ class Engine:
             try:
                 sp = self.get_spotify()
                 snap = await self.loop.run_in_executor(None, sp.playlist_snapshot, pid)
-                if snap and snap == a.get("snapshot"):
-                    continue   # playlist unchanged
-                tracks = await self.loop.run_in_executor(None, sp.playlist_tracks, pid)
-            except Exception:
+                if snap and snap == a.get("snapshot") and not self._auto_missing(pid, a):
+                    self._auto_note(pid, "All saved")
+                    continue   # playlist unchanged and every song is on the phone
+                tracks = await self.loop.run_in_executor(None, sp.any_playlist_tracks, pid)
+            except Exception as e:
+                self._auto_note(pid, f"Couldn't check ({e})", False)
+                self._save_auto()
                 continue       # offline or logged out: next time
-            seen = set(a.get("seen", []))
-            new = [t.id for t in tracks if t.id not in seen]
-            with self.lock:
-                cur = self.auto.get(pid)
-                if cur is None:
-                    continue
-                cur["snapshot"] = snap
-                cur["seen"] = sorted(seen | {t.id for t in tracks})
-                name = self.library.names.get(pid, cur.get("name") or pid)
+            self.auto_saw(pid, tracks, snap)
+
+    AUTO_RETRY_GAP = 3 * 3600   # a song Rover searched for and couldn't get: try it again after this long
+
+    def auto_saw(self, pid, tracks, snap=None):
+        """Rover has just read an auto-download playlist's songs (its regular check, you opening the playlist,
+        or Spotify saying the playlist changed). Every song of it that isn't on the phone yet is searched for
+        straight away, whether it's new or was there before (it used to only queue songs added after the
+        switch went on, and a song that missed its one chance was never tried again, so a playlist could sit
+        at "x of y" for ever). A song that was searched for and not found waits a few hours before the next try."""
+        if self.offline:
+            return 0
+        with self.lock:
+            a = self.auto.get(pid)
+            if not a or not tracks:
+                return 0
+            j = self.jobs.get(pid)
+            if j and j["phase"] == "loading" and time.time() - j.get("started", 0) < 180:
+                return 0   # it's reading the playlist right now: look again next time
+            if snap:
+                a["snapshot"] = snap
+            a["seen"] = sorted(set(a.get("seen", [])) | {t.id for t in tracks if t and t.id})
+            a["seeded"] = True
+            tried = a.setdefault("tried", {})
+            now = time.time()
+            missing = [t for t in tracks if t and t.id and not self.library.find(t)]
+            running = bool(j and j["phase"] == "running" and self.rt.get(pid))
+            have = set()
+            if running:   # already downloading: songs it hasn't got in its line join it
+                have = {getattr(t, "id", None) for t in self.rt[pid].tracks}
+                due = [t for t in missing if t.id not in have and now - tried.get(t.id, 0) > self.AUTO_RETRY_GAP]
+            else:
+                due = [t for t in missing if now - tried.get(t.id, 0) > self.AUTO_RETRY_GAP]
+            name = self.library.names.get(pid, a.get("name") or pid)
+            image = a.get("image")
+            for k in [k for k, t in tried.items() if now - t > 7 * 86400]:
+                tried.pop(k, None)   # forget old tries
+        if not due:
+            busy = running and any(t.id in have for t in missing)
+            self._auto_note(pid, "All saved" if not missing else
+                            f"Downloading {len(missing)} song{'s' if len(missing) != 1 else ''}" if busy else
+                            f"{len(missing)} not found yet · trying again soon")
             self._save_auto()
-            if new:
-                self.add_playlist(pid, name, a.get("image"), only=new)
+            return 0
+        ok = True
+        if running:
+            self._append_tracks(pid, due)
+        else:
+            ok = self.add_playlist(pid, name, image, only=[t.id for t in due])
+        if ok:
+            with self.lock:
+                a = self.auto.get(pid)
+                if a is not None:
+                    for t in due:
+                        a.setdefault("tried", {})[t.id] = now
+        self._auto_note(pid, f"Searching for {len(due)} song{'s' if len(due) != 1 else ''}" if ok
+                        else "Waiting to start", True)
+        self._save_auto()
+        return len(due) if ok else 0
+
+    def _append_tracks(self, pid, tracks):
+        """Add songs to a playlist that's downloading right now; they go to the back of its line."""
+        with self.lock:
+            j, rt = self.jobs.get(pid), self.rt.get(pid)
+            if not j or not rt or j["phase"] != "running":
+                return
+            have = {getattr(t, "id", None) for t in rt.tracks}
+            for t in tracks:
+                if t.id in have:
+                    continue
+                i = len(rt.tracks)
+                rt.tracks.append(t)
+                row = {"title": t.title, "artists": ", ".join(t.artists), "thumb": t.thumb,
+                       "state": "pending", "detail": "", "pct": 0}
+                k = self.library.find(t)
+                if k:
+                    self.library.link(t, k)
+                    self.library.mark_playlist(pid, t)
+                    row.update(state="skipped", detail="already downloaded", file=self.library.path_for(k), had=True)
+                else:
+                    rt.order[i] = (j["seq"], i)
+                    rt.pending.append(i)
+                j["tracks"].append(row)
+                if j.get("only") is not None:
+                    j["only"].append(t.id)   # so a restart picks these up too
+            self.library.save()
+        self._sync_job(pid)
+        self._persist()
+        self.wake.set()
+        self._changed()
 
     def has_test(self, pid):
         t = self.tests.get(pid)
@@ -1140,7 +1268,33 @@ class Engine:
         inside = (a <= h < b) if a < b else (h >= a or h < b) if a != b else True
         return not inside
 
+    # ---- offline mode (Settings): no downloading, no sharing, nothing fetched; just play what you have ----
+    OFFLINE_FILE = os.path.join(DATA_DIR, "offline.json")
+
+    @property
+    def offline(self):
+        if not hasattr(self, "_offline"):
+            try:
+                with open(self.OFFLINE_FILE) as f:
+                    self._offline = bool(json.load(f).get("on"))
+            except Exception:
+                self._offline = False
+        return self._offline
+
+    def set_offline(self, on):
+        self._offline = bool(on)
+        try:
+            os.makedirs(DATA_DIR, exist_ok=True)
+            with open(self.OFFLINE_FILE, "w") as f:
+                json.dump({"on": self._offline}, f)
+        except Exception:
+            pass
+        self._net_update()
+        self._shares_changed()
+
     def block_reason(self):
+        if self.offline:
+            return "offline"
         if bool(self.cfg["search"].get("wifi_only")) and self.on_mobile:
             return "mobile"
         if self.outside_schedule():
@@ -1167,7 +1321,7 @@ class Engine:
     def share_dirs(self):
         """The folders to share right now: none if sharing is off, or on mobile data with 'Only on Wi-Fi'."""
         sl = self.cfg["soulseek"]
-        if not sl.get("share_downloads"):
+        if not sl.get("share_downloads") or self.offline:
             return []
         if sl.get("share_wifi_only", False) and self.on_mobile:
             return []
@@ -1270,7 +1424,7 @@ class Engine:
             for jj in jobs:
                 jj["line"] = pos.get(jj["id"]) or 0
             return {"jobs": jobs, "client": dict(self.client_info), "parallel": self.parallel(), "counts_ver": self.library.counts_ver,
-                    "network": {"mobile": self.on_mobile, "sharing": self.sharing_state(), "waiting": self.downloads_blocked(), "reason": self.block_reason(),
+                    "network": {"offline": self.offline, "mobile": self.on_mobile, "sharing": self.sharing_state(), "waiting": self.downloads_blocked(), "reason": self.block_reason(),
                                 "schedule": {"on": bool(self.cfg["search"].get("schedule_on")),
                                              "from": self.cfg["search"].get("schedule_from", 1), "to": self.cfg["search"].get("schedule_to", 7)}},
                     "storage": self.cfg["storage"]}
@@ -1310,6 +1464,7 @@ class Engine:
                         self.library.remember_tracks(pid, tracks, snap)
                         self.library.save()
                     self._changed()
+                    self.auto_saw(pid, tracks, snap)   # the playlist changed: queue new songs straight away
                     time.sleep(0.4)
             finally:
                 self._lists_busy = False
@@ -1462,8 +1617,20 @@ class Engine:
             return
 
     async def _load(self, pid):
+        """Read the songs and start. Any problem ends the job with a message: it used to be able to stop
+        half-way through starting, and then sat at "loading" for ever, so Download, Test search and
+        auto-download all did nothing for that playlist until Rover was restarted."""
         try:
-            sp = self.get_spotify()
+            await self._load_inner(pid)
+        except Exception as e:
+            with self.lock:
+                stuck = (self.jobs.get(pid) or {}).get("phase") == "loading"
+            if stuck:
+                self._fail_job(pid, f"Couldn't start: {e}")
+
+    async def _load_inner(self, pid):
+        try:
+            sp = None if pid.startswith("dz:") else self.get_spotify()   # Deezer playlists need no Spotify
             one = (self.jobs.get(pid) or {}).get("one")
             if pid.startswith("redo:") and one:
                 def fetch():
@@ -1488,9 +1655,11 @@ class Engine:
                 fetch = sp.liked_tracks
             elif pid.startswith("album:"):
                 fetch = lambda: sp.album_tracks(pid[6:])
+            elif pid.startswith("dz:"):   # a public Deezer playlist from Search
+                fetch = lambda: ss.deezer_playlist_tracks(pid)
             else:
                 fetch = lambda: sp.playlist_tracks(pid)
-            tracks = await self.loop.run_in_executor(None, fetch)
+            tracks = await asyncio.wait_for(self.loop.run_in_executor(None, fetch), 150)
             if not pid.startswith(("redo:", "track:")):
                 with self.lock:
                     self.library.remember_tracks(pid, tracks)   # for the playlist cards' "N saved"
@@ -1498,6 +1667,8 @@ class Engine:
             if only:   # you picked which songs to download
                 wanted = set(only)
                 tracks = [t for t in tracks if t.id in wanted]
+        except asyncio.TimeoutError:
+            return self._fail_job(pid, "Spotify took too long to send the song list. Try again in a moment.")
         except ss.NeedLogin:
             return self._fail_job(pid, "Spotify needs you to log in again (Settings › Spotify). Your downloaded music still works.")
         except ss.SpotifyOffline:

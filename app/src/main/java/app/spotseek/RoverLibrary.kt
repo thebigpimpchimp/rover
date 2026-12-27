@@ -59,6 +59,7 @@ object RoverLibrary {
         val pls = o.optJSONArray("playlists") ?: JSONArray()
         playlists = (0 until pls.length()).map { pls.getJSONObject(it) }
             .map { Playlist(it.optString("name"), it.optInt("count"), it.optInt("cover") > 0) }
+            .filter { it.name != FAVOURITES }   // Favourites is a way of sorting songs, not a playlist
             .sortedWith(compareBy({ it.name != "Liked Songs" }, { it.name.lowercase() }))
         at = System.currentTimeMillis()
     }
@@ -107,6 +108,29 @@ object RoverLibrary {
         val k = q.trim().lowercase()
         if (k.isEmpty()) return emptyList()
         return songs().filter { it.title.lowercase().contains(k) || it.artist.lowercase().contains(k) || it.album.lowercase().contains(k) }
+    }
+
+    // ---- Favourites (the star): a playlist called "Favourites" in your library, shared with the app ----
+    @Volatile private var favs: Set<String> = emptySet()
+    @Volatile private var favAt = 0L
+    const val FAVOURITES = "Favourites"
+
+    fun isFavourite(file: String): Boolean {
+        if (System.currentTimeMillis() - favAt > 15_000) {
+            val raw = get("/api/playlist?name=" + enc(FAVOURITES))
+            val arr = try { raw?.let { JSONObject(it).optJSONArray("files") } } catch (_: Exception) { null }
+            favs = if (arr == null) emptySet() else (0 until arr.length()).map { arr.optString(it) }.toSet()
+            favAt = System.currentTimeMillis()
+        }
+        return file in favs
+    }
+
+    /** Star or unstar a song. */
+    fun setFavourite(file: String, on: Boolean): Boolean {
+        val body = JSONObject().put("name", FAVOURITES).put("files", JSONArray().put(file)).toString()
+        val ok = post(if (on) "/api/playlist/add" else "/api/playlist/remove", body)
+        if (ok) { favs = if (on) favs + file else favs - file; at = 0 }
+        return ok
     }
 
     /** The heart button: add a song to Liked Songs. */

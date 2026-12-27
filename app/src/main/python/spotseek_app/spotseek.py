@@ -451,15 +451,57 @@ class Spotify:
                 "total": a.get("total_tracks", 0), "image": self._img(a, "medium"),
                 "image_large": self._img(a)}
 
+    def _track_card(self, t):
+        album = t.get("album") or {}
+        return {"id": t["id"], "title": t["name"],
+                "artists": [a["name"] for a in t.get("artists", [])],
+                "artist_ids": [a.get("id") for a in t.get("artists", [])],
+                "album": album.get("name", ""), "duration": t.get("duration_ms", 0) / 1000,
+                "image": self._img(album, "medium"), "image_large": self._img(album),
+                "explicit": bool(t.get("explicit")), "isrc": (t.get("external_ids") or {}).get("isrc") or "",
+                "popularity": t.get("popularity")}
+
     def search(self, query):
-        """Artists and albums. Spotify allows at most 10 results per type."""
-        q = urllib.parse.urlencode({"q": query, "type": "artist,album", "limit": 10})
+        """Artists, albums and songs. Spotify allows at most 10 results per type."""
+        q = urllib.parse.urlencode({"q": query, "type": "artist,album,track", "limit": 10})
         res = self.get(f"/search?{q}")
         artists = [{"id": a["id"], "name": a["name"], "image": self._img(a, "medium"),
-                    "genres": (a.get("genres") or [])[:2]}
+                    "genres": (a.get("genres") or [])[:2], "popularity": a.get("popularity"),
+                    "followers": (a.get("followers") or {}).get("total")}
                    for a in (res.get("artists") or {}).get("items", []) if a]
         albums = [self._album_card(a) for a in (res.get("albums") or {}).get("items", []) if a]
-        return {"artists": artists, "albums": albums}
+        tracks, seen = [], set()
+        for t in (res.get("tracks") or {}).get("items", []):
+            if not t or not t.get("id"):
+                continue
+            k = (norm(clean_title(t["name"])), norm((t.get("artists") or [{}])[0].get("name", "")))
+            if k in seen:
+                continue   # the same song on a single and an album: keep the first
+            seen.add(k)
+            tracks.append(self._track_card(t))
+        return {"artists": artists, "albums": albums, "tracks": tracks}
+
+    def album_date(self, album, artist):
+        """An album's release date from Spotify search ("" if not found)."""
+        for q in (f'album:"{album}" artist:"{artist}"', f"{album} {artist}"):
+            items = (self.get("/search?" + urllib.parse.urlencode({"q": q, "type": "album", "limit": 5})).get("albums") or {}).get("items") or []
+            hit = next((a for a in items if a and norm(clean_title(a.get("name") or "")) == norm(clean_title(album))), None)
+            if hit:
+                return hit.get("release_date") or ""
+        return ""
+
+    def search_playlists(self, query, offset=0):
+        """Public playlists people have made, for Search. Spotify's own editorial and auto-made playlists
+        (owner "spotify") are left out: Spotify doesn't let apps like Rover open those."""
+        q = urllib.parse.urlencode({"q": query, "type": "playlist", "limit": 10, "offset": offset})
+        out = []
+        for p in ((self.get(f"/search?{q}").get("playlists") or {}).get("items") or []):
+            if not p or not p.get("id") or ((p.get("owner") or {}).get("id") or "").lower() == "spotify":
+                continue
+            items = p.get("items") or p.get("tracks") or {}
+            out.append({"id": p["id"], "name": p.get("name") or "", "owner": (p.get("owner") or {}).get("display_name") or "",
+                        "image": self._img(p, "medium"), "total": items.get("total") or 0, "source": "spotify"})
+        return out
 
     def search_albums(self, query):
         return self.search(query)["albums"]
@@ -493,7 +535,7 @@ class Spotify:
                      art_url=self._img(album), thumb=self._img(album, "medium"),
                      artist_ids=[a.get("id") for a in t.get("artists", [])],
                      album_total=album.get("total_tracks") or 0, explicit=bool(t.get("explicit")),
-                     album_type=album.get("album_type") or "")
+                     album_type=album.get("album_type") or "", album_date=album.get("release_date") or "")
 
     def album_tracks(self, aid):
         a = self.album(aid)
@@ -509,7 +551,7 @@ class Spotify:
                     album=a.get("name", ""), duration=t.get("duration_ms", 0) / 1000,
                     art_url=art, thumb=thumb, artist_ids=[x.get("id") for x in t.get("artists", [])],
                     album_total=a.get("total_tracks") or 0, explicit=bool(t.get("explicit")),
-                    album_type=a.get("album_type") or ""))
+                    album_type=a.get("album_type") or "", album_date=a.get("release_date") or ""))
             if not page.get("next"):
                 break
             page = self.get(page["next"])
@@ -520,17 +562,32 @@ class Spotify:
         return (self.get("/me/tracks?limit=1") or {}).get("total", 0)
 
     def playlist_snapshot(self, pid):
-        """Changes whenever the playlist changes: used by auto-download to spot new songs."""
+        """Changes whenever the playlist changes: used by auto-download to spot new songs.
+        Liked Songs isn't a real Spotify playlist, so for it this is "how many, and the newest one's date"."""
+        if pid == "liked":
+            r = self.get("/me/tracks?limit=1") or {}
+            items = r.get("items") or []
+            return f'{r.get("total", 0)}|{(items[0] or {}).get("added_at", "") if items else ""}'
         return (self.get(f"/playlists/{pid}?fields=snapshot_id") or {}).get("snapshot_id")
+
+    def any_playlist_tracks(self, pid):
+        """A playlist's songs, or your Liked Songs for "liked"."""
+        return self.liked_tracks() if pid == "liked" else self.playlist_tracks(pid)
 
     def artist_popular(self, aid, name):
         """An artist's most popular songs. Spotify no longer gives apps an artist's top tracks
         (or play counts), so this uses Spotify search for the artist's tracks, which it orders
         by popularity, keeping only songs where they're the main artist."""
-        out, seen = [], set()
-        for offset in (0, 10):
+        # Spotify gives search results a few at a time (and fewer to apps now), and many are songs the
+        # artist is only featured on or repeats of the same song, so keep reading pages until there are 10.
+        out, seen, offset = [], set(), 0
+        for _ in range(8):
             q = urllib.parse.urlencode({"q": f'artist:"{name}"', "type": "track", "limit": 10, "offset": offset})
-            for t in ((self.get(f"/search?{q}").get("tracks") or {}).get("items") or []):
+            items = (self.get(f"/search?{q}").get("tracks") or {}).get("items") or []
+            if not items:
+                break
+            offset += len(items)
+            for t in items:
                 if not t or not t.get("artists") or t["artists"][0].get("id") != aid:
                     continue
                 key = norm(clean_title(t["name"]))
@@ -543,7 +600,7 @@ class Spotify:
                             "artist_ids": [a.get("id") for a in t.get("artists", [])],
                             "album": album.get("name", ""), "duration": t.get("duration_ms", 0) / 1000,
                             "image": self._img(album, "medium"), "image_large": self._img(album),
-                            "explicit": bool(t.get("explicit"))})
+                            "explicit": bool(t.get("explicit")), "isrc": (t.get("external_ids") or {}).get("isrc") or ""})
             if len(out) >= 10:
                 break
         return out[:10]
@@ -562,7 +619,7 @@ class Spotify:
                 album=album.get("name", ""), duration=t.get("duration_ms", 0) / 1000,
                 art_url=self._img(album), thumb=self._img(album, "medium"),
                 artist_ids=[a.get("id") for a in t.get("artists", [])], album_total=album.get("total_tracks") or 0,
-                explicit=bool(t.get("explicit")), album_type=album.get("album_type") or "")
+                explicit=bool(t.get("explicit")), album_type=album.get("album_type") or "", album_date=album.get("release_date") or "")
             tr.added_at = entry.get("added_at", "")
             tracks.append(tr)
         return tracks
@@ -581,11 +638,45 @@ class Spotify:
                 album=(t.get("album") or {}).get("name", ""),
                 duration=t.get("duration_ms", 0) / 1000,
                 album_total=album.get("total_tracks") or 0, explicit=bool(t.get("explicit")),
-                album_type=album.get("album_type") or "", art_url=self._img(album),
+                album_type=album.get("album_type") or "", album_date=album.get("release_date") or "", art_url=self._img(album),
                 thumb=self._img(album, "medium"),
                 artist_ids=[a.get("id") for a in t.get("artists", [])],
             ))
         return tracks
+
+
+DEEZER = "https://api.deezer.com"
+
+
+def deezer_get(path):
+    """Deezer's public API (no account needed)."""
+    req = urllib.request.Request(DEEZER + path, headers={"User-Agent": "Rover"})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        data = json.loads(r.read().decode("utf-8", "replace"))
+    if isinstance(data, dict) and data.get("error"):
+        raise LookupError(str(data["error"].get("message") or "Deezer error"))
+    return data
+
+
+def deezer_playlist_tracks(pid):
+    """The songs of a public Deezer playlist (pid like "dz:1234"), as Tracks Rover can search Soulseek for."""
+    num = str(pid).split(":", 1)[-1]
+    out, index = [], 0
+    while index < 2000:
+        page = deezer_get(f"/playlist/{num}/tracks?limit=100&index={index}")
+        rows = page.get("data") or []
+        for t in rows:
+            if not t or not t.get("title"):
+                continue
+            al, ar = t.get("album") or {}, t.get("artist") or {}
+            out.append(Track(id=f"dz{t.get('id')}", title=t.get("title_short") or t["title"], artists=[ar.get("name") or ""],
+                             album=al.get("title") or "", duration=t.get("duration") or 0,
+                             art_url=al.get("cover_xl") or al.get("cover_big"), thumb=al.get("cover_medium"),
+                             explicit=bool(t.get("explicit_lyrics"))))
+        index += len(rows)
+        if not rows or not page.get("next"):
+            break
+    return out
 
 
 @dataclass
@@ -603,6 +694,7 @@ class Track:
     album_total: int = 0                          # songs on the album, from Spotify
     explicit: bool = False                        # Spotify marks it explicit: never take a clean/censored copy
     album_type: str = ""                          # Spotify: album, single (singles and EPs) or compilation
+    album_date: str = ""                          # Spotify: the album's release date (2013, 2013-05 or 2013-05-17)
     redo: dict | None = None                      # "download again": what to avoid this time
 
     @property
