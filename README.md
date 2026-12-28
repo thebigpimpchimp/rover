@@ -1,6 +1,6 @@
 # Rover
 
-Rover downloads your Spotify playlists, albums and liked songs from Soulseek and plays them on your Android phone. It searches for the best quality copy it can find (depending on what you set the filter to), keeps your playlists in step with Spotify (optional), and has a full music player built in.
+Rover downloads music from Soulseek and plays it on your Android phone. Find any song, album, artist or public playlist and download it, with no account needed (search comes from Deezer). Logging in to Spotify is optional: it adds your own Spotify playlists and Liked Songs, and can keep them in step. Rover looks for the best quality copy it can find (depending on what you set the filter to) and has a full music player built in.
 
 > **A note before you start:** Rover is a small personal project and is still fairly simple. Sorry in advance for any bugs or rough edges you run into.
 
@@ -10,13 +10,17 @@ Get the newest **Rover-x.y.apk** from the [Releases](../../releases) page on you
 
 Needs Android 8 or newer on a 64-bit (arm64) phone.
 
-## Setup (about 5 minutes)
+## Setup (about 2 minutes, or 5 with Spotify)
 
-You need two things: a **Spotify Client ID** (Spotify premium is needed for this) and a **Soulseek username and password**.
+All you need is a **Soulseek username and password**. A **Spotify Client ID** is optional (Spotify Premium is needed for one): it's only for logging in to Spotify to download your own playlists and Liked Songs.
 
-### 1. Spotify Client ID
+### 1. Soulseek account
 
-Rover reads your playlists through your own Spotify developer app:
+Just pick a username and password. If the username is new, Soulseek creates the account the first time Rover connects. There's nothing to sign up for.
+
+### 2. Spotify Client ID (optional)
+
+Skip this if you don't want to use Spotify. Rover reads your playlists through your own Spotify developer app:
 
 1. Go to [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) and log in with your Spotify account.
 2. Tap **Create app**. Any name and description will do.
@@ -24,16 +28,14 @@ Rover reads your playlists through your own Spotify developer app:
 4. Tick **Web API**, agree to the terms and save.
 5. Open the app's **Settings** and copy the **Client ID**.
 
-### 2. Soulseek account
-
-Just pick a username and password. If the username is new, Soulseek creates the account the first time Rover connects. There's nothing to sign up for.
-
 ### 3. First start
 
 1. Open Rover and allow notifications, then **Allow access to manage all files** (so songs can be saved to your Music folder).
-2. Paste your Client ID and enter your Soulseek username and password.
-3. Log in to Spotify when asked.
-4. Pick a playlist and tap **Download**.
+2. Enter your Soulseek username and password (and your Spotify Client ID, if you made one).
+3. Choose **Log in with Spotify** or **Use without Spotify**. You can change this any time in Settings.
+4. Search for something, or pick a playlist, and tap **Download**.
+
+Without Spotify, the Playlists tab shows Deezer's popular playlists, and your own public Deezer playlists if you add your Deezer profile.
 
 Songs are saved to `Music/spotseek` on your phone by default; you can change the folder in Settings.
 

@@ -78,9 +78,13 @@ def save_config(c):
 
 
 def is_configured(c):
-    return (c["spotify"].get("client_id", "") not in PLACEHOLDERS
-            and c["soulseek"].get("username", "") not in PLACEHOLDERS
+    """Ready to use: a Soulseek account is all that's needed (Spotify is optional)."""
+    return (c["soulseek"].get("username", "") not in PLACEHOLDERS
             and c["soulseek"].get("password", "") not in PLACEHOLDERS)
+
+
+def spotify_ready(c):
+    return c["spotify"].get("client_id", "") not in PLACEHOLDERS
 
 
 # ---------- Deezer: free 30-second previews and "For you" recommendations ----------
@@ -210,6 +214,15 @@ def foryou(seeds, owned):
     except Exception:
         pass
     return rows
+
+
+def spotify_busy_text(sp):
+    try:
+        if sp and getattr(sp, "busy_until", 0) > time.time():
+            sp._busy_check()
+    except ss.SpotifyBusy as e:
+        return str(e)
+    return ""
 
 
 def spotify(c=None):
@@ -914,7 +927,19 @@ def artist_picture(name, aid=None):
     k = name.lower()
     if k not in known:
         try:
-            known[k] = spotify().artist_image(name, aid) or ""
+            c = cfg()
+            sp = spotify(c) if spotify_ready(c) else None
+            url = None
+            if sp and sp.logged_in:
+                try:
+                    url = sp.artist_image(name, aid) or ""
+                except (ss.SpotifyBusy, ss.NeedLogin):
+                    url = None
+            if not url:   # without Spotify (or it has no picture): Deezer's photo of them
+                a = ss.deezer_find_artist(name)
+                dz = a and (a.get("picture_xl") or a.get("picture_big"))
+                url = dz if dz and "/artist//" not in dz else (url or "")   # (Deezer's "no photo" picture has an empty name)
+            known[k] = url
         except Exception:
             return None
         save_pic_index()
@@ -1025,14 +1050,35 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"app": "spotseek"})
             if path == "/api/state":
                 c = cfg()
-                sp = spotify(c) if is_configured(c) else None
+                sp = spotify(c) if spotify_ready(c) else None
                 return self.send_json({
                     "configured": is_configured(c),
+                    "spotify_ready": spotify_ready(c),            # a Spotify Client ID is set, so logging in can work
+                    "spotify_skip": bool(c["spotify"].get("skip")),   # you chose to use Rover without Spotify
+                    "deezer_user": c.get("deezer", {}).get("user_name", "") if c.get("deezer", {}).get("user") else "",
                     "logged_in": bool(sp and sp.logged_in),
                     "login_error": (sp.login_result.get("error") if sp else None),
                     "spotify_reconnect": bool(sp and sp.needs_reconnect),
+                    "spotify_busy": spotify_busy_text(sp),   # Spotify limiting requests: what to tell you (empty when it isn't)
                     **engine().snapshot(),
                 })
+            if path == "/api/deezer_home":
+                # the Playlists tab without Spotify: your public Deezer playlists (if you added your profile) and Deezer's popular ones
+                c = cfg()
+                uid = c.get("deezer", {}).get("user", "")
+                out = {"mine": [], "chart": [], "user": c.get("deezer", {}).get("user_name", "") if uid else ""}
+                try:
+                    out["mine"] = artist_cached("dzuser", uid, lambda: ss.deezer_user_playlists(uid), ttl=300) if uid else []
+                except Exception:
+                    out["mine_error"] = True
+                try:
+                    out["chart"] = artist_cached("dzchart", "0", ss.deezer_chart_playlists, ttl=3600)
+                except Exception:
+                    out["chart_error"] = True
+                e = engine()
+                for p in out["mine"] + out["chart"]:
+                    p["saved"] = e.saved_count(p["id"]); p["of"] = e.song_total(p["id"]); p["auto"] = False
+                return self.send_json(out)
             if path == "/api/playlists":
                 c = cfg()
                 sp = spotify(c)
@@ -1047,8 +1093,8 @@ class Handler(BaseHTTPRequestHandler):
                         raw = sp.my_playlists()
                         PLAYLIST_CACHE.update(at=time.time(), data=raw)
                         ss.write_json_atomically(PLAYLIST_CACHE_FILE, raw)
-                    except (ss.SpotifyOffline, ss.NeedLogin):
-                        # offline, or Spotify wants a fresh login: show the last list we had
+                    except (ss.SpotifyOffline, ss.NeedLogin, ss.SpotifyBusy):
+                        # offline, Spotify wants a fresh login, or it's limiting requests: show the last list we had
                         if PLAYLIST_CACHE["data"] is None:
                             PLAYLIST_CACHE["data"] = ss.read_json_safely(PLAYLIST_CACHE_FILE, None)
                         if PLAYLIST_CACHE["data"] is None:
@@ -1190,7 +1236,19 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/search":
                 if not q.get("q", "").strip():
                     return self.send_json({"artists": [], "albums": [], "tracks": []})
-                res = rank_search(q["q"].strip(), spotify().search(q["q"]))
+                # from Spotify if you're logged in; from Deezer if you use Rover without Spotify, or Spotify is busy
+                c = cfg()
+                sp = spotify(c) if spotify_ready(c) else None
+                if sp and sp.logged_in:
+                    try:
+                        raw = sp.search(q["q"])
+                    except (ss.SpotifyBusy, ss.NeedLogin):
+                        raw = ss.deezer_search(q["q"])
+                else:
+                    raw = ss.deezer_search(q["q"])
+                src = raw.pop("source", "spotify")
+                res = rank_search(q["q"].strip(), raw)
+                res["source"] = src
                 e = engine()
                 with e.lock:
                     for t in res["tracks"]:
@@ -1515,6 +1573,28 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": True})
             if path == "/api/settings":
                 return self.send_json(settings_out(settings_in(data)))
+            if path == "/api/spotify_skip":   # "Use without Spotify" (or, false: you want to log in after all)
+                c = cfg()
+                c["spotify"]["skip"] = bool(data.get("skip"))
+                save_config(c)
+                return self.send_json({"ok": True})
+            if path == "/api/deezer_profile":   # your Deezer profile for Playlists (a link, its number or your name; empty removes it)
+                c = cfg()
+                c.setdefault("deezer", {})
+                text = str(data.get("profile", "")).strip()
+                if not text:
+                    c["deezer"].update(user="", user_name="")
+                    save_config(c)
+                    return self.send_json({"ok": True, "name": ""})
+                try:
+                    u = ss.deezer_user_find(text)
+                except Exception:
+                    return self.send_json({"error": "Couldn't find that Deezer profile. Paste the link to your profile (Deezer › your profile › Share)."}, 400)
+                c["deezer"].update(user=u["id"], user_name=u["name"])
+                save_config(c)
+                with _ARTIST_LOCK:
+                    _ARTIST_CACHE.pop(("dzuser", u["id"]), None)
+                return self.send_json({"ok": True, "name": u["name"]})
             if path == "/api/library/delete":
                 engine().delete_songs(data.get("files", []))
                 return self.send_json({"ok": True})
@@ -1682,7 +1762,8 @@ def offline_keeper():
     while True:
         try:
             c = cfg()
-            if is_configured(c) and spotify(c).logged_in and not engine().offline:
+            logged = spotify_ready(c) and spotify(c).logged_in
+            if is_configured(c) and not engine().offline:
                 e = engine()
                 with e.lock:
                     songs = list(e.library.songs.items())
@@ -1702,7 +1783,7 @@ def offline_keeper():
                         break      # offline: try again next round
                     time.sleep(0.4)
                 # complete albums get their official cover (the biggest Spotify has) in every song, once
-                if not os.path.exists(os.path.join(eng.DATA_DIR, "no_official_art")):
+                if logged and not os.path.exists(os.path.join(eng.DATA_DIR, "no_official_art")):   # (needs Spotify)
                     albums = {}
                     for k, v in songs:
                         if v.get("album") and v.get("path") and os.path.isfile(v["path"]):
@@ -1741,8 +1822,8 @@ def offline_keeper():
                         artist = (v.get("artists") or [stem.split(" - ", 1)[0] if " - " in stem else ""])[0]
                         todo.setdefault((v["album"], artist), []).append(k)
                 tried = pic_index().setdefault("dates_tried", {})
-                sp = spotify(c)
-                for (album, artist), keys in list(todo.items())[:60]:
+                sp = spotify(c) if logged else None
+                for (album, artist), keys in (list(todo.items())[:60] if sp else []):   # (needs Spotify)
                     tk = (album + "|" + artist).lower()
                     if tried.get(tk, 0) > time.time() - 7 * 86400:
                         continue   # looked for it recently and Spotify didn't know it

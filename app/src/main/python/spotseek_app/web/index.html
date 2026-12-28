@@ -122,6 +122,31 @@
   .mini-bar { height: 4px; background: var(--line); border-radius: 2.5px; margin-top: 6px; overflow: hidden; }
   .mini-bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .4s; }
   .banners { margin-bottom: 6px; --bh: 74px; }
+  #plErr:not(:empty) { margin: 0 2px 14px; }
+  /* first run: two clear choices, Spotify or not */
+  .choose { padding: 34px 4px 10px; }
+  .choose h2 { margin: 0 0 6px; text-align: center; }
+  .choose > p.muted { text-align: center; margin: 0 0 22px; }
+  .opt-card { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; background: var(--card2); border: 1px solid var(--line);
+    border-radius: var(--r); padding: 16px 14px; margin-bottom: 12px; color: inherit; }
+  .opt-card .oc-ico { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 16%, transparent); flex: none; }
+  .opt-card .oc-ico svg { width: 22px; height: 22px; color: var(--accent); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .opt-card .t { flex: 1; min-width: 0; }
+  .opt-card .t b { display: block; font-size: calc(17px * var(--ts, 1)); margin-bottom: 3px; }
+  .opt-card .t span { color: var(--dim); font-size: calc(14px * var(--ts, 1)); line-height: 1.35; }
+  .opt-card .oc-chev { width: 18px; height: 18px; color: var(--dim); flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; transform: rotate(-90deg); }
+  /* Playlists without Spotify */
+  .sp-off { background: var(--card2); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; margin-bottom: 20px; }
+  .sp-off .t b { display: block; font-size: calc(16px * var(--ts, 1)); margin-bottom: 4px; }
+  .sp-off .t span { color: var(--dim); font-size: calc(14px * var(--ts, 1)); line-height: 1.4; }
+  .sp-off-btns { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .sp-off-btns .btn { flex: 1 1 auto; }
+  .acct-row { display: flex; align-items: center; gap: 12px; }
+  .acct-row > span { flex: 1; min-width: 0; color: var(--dim); }
+  .dz-h { display: flex; align-items: center; justify-content: space-between; }
+  .dz-add { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px dashed var(--line); border-radius: var(--r); margin-bottom: 8px; color: var(--dim); }
+  .dz-add span { flex: 1; font-size: calc(14px * var(--ts, 1)); }
+  #dzMine .grid { margin-bottom: 8px; }
   /* several downloads: stacked, a sliver of each peeking out underneath; tap to open them out, "Show less" to stack again */
   .banner { position: relative; transition: margin-top .32s cubic-bezier(.2,.8,.25,1), transform .32s cubic-bezier(.2,.8,.25,1), opacity .25s ease, clip-path .32s cubic-bezier(.2,.8,.25,1);
     transform-origin: 50% 100%; clip-path: inset(0 0 0 0 round var(--r)); }
@@ -1566,17 +1591,23 @@ body[data-pgs="a"] .ph .ph-fab .i { width: 18px; height: 18px; transform: none; 
   <section id="v-setup" class="hidden">
     <div class="card hero">
       <h2>Welcome</h2>
-      <p>Add your Spotify Client ID and a Soulseek account to get started.</p>
+      <p>Add a Soulseek account to get started. Spotify is optional.</p>
       <button class="btn primary" onclick="show('settings')">Open settings</button>
     </div>
   </section>
 
   <section id="v-login" class="hidden">
-    <div class="card hero">
-      <h2>Connect Spotify</h2>
-      <p>Rover only reads your playlists and searches albums. It can't change anything in your account.</p>
-      <button class="btn primary" id="loginBtn">Log in with Spotify</button>
+    <div class="choose">
+      <h2>Spotify is optional</h2>
+      <p class="muted">Choose how you'd like to use Rover. You can change this any time in Settings.</p>
+      <button class="opt-card" id="loginBtn" type="button"><span class="oc-ico"><svg><use href="#i-list"/></svg></span>
+        <span class="t"><b>Log in with Spotify</b><span>Download your own playlists and Liked Songs, and keep them up to date.</span></span>
+        <svg class="oc-chev"><use href="#i-chev"/></svg></button>
+      <button class="opt-card" id="skipSpBtn" type="button"><span class="oc-ico"><svg><use href="#i-search"/></svg></span>
+        <span class="t"><b>Use without Spotify</b><span>Find and download any song, album, artist or public playlist through Deezer. No account needed.</span></span>
+        <svg class="oc-chev"><use href="#i-chev"/></svg></button>
       <div class="err" id="loginErr"></div>
+      <p class="help" style="text-align:center;margin-top:14px">Rover only reads from Spotify. It can't change anything in your account.</p>
     </div>
   </section>
 
@@ -1585,8 +1616,18 @@ body[data-pgs="a"] .ph .ph-fab .i { width: 18px; height: 18px; transform: none; 
     <div class="client-err hidden cerr"></div>
     <div class="banners"></div>
     <div class="search"><svg class="i"><use href="#i-search"/></svg><input id="filter" placeholder="Search your playlists" autocomplete="off"></div>
-    <div class="grid" id="grid"></div>
     <div class="err" id="plErr"></div>
+    <div id="dzHome" class="hidden">
+      <div class="sp-off" id="spOff">
+        <div class="t"><b>Connect Spotify or Deezer to see your playlists</b>
+          <span>This page is for downloading your saved playlists. Spotify isn't connected, but you can add your Deezer profile instead (no login needed).</span></div>
+        <div class="sp-off-btns"><button class="btn sm primary" id="spOffDz" type="button">Add Deezer profile</button><button class="btn sm" id="spOffLogin" type="button">Log in to Spotify</button></div>
+      </div>
+      <div id="dzMineWrap" class="hidden"><div class="sec-h dz-h">Your Deezer playlists <button class="sg-refresh" id="dzProfEdit" type="button">Change</button></div>
+      <div id="dzMine"></div></div>
+      <div class="sec-h dz-h">Popular on Deezer</div>
+    </div>
+    <div class="grid" id="grid"></div>
   </section>
 
   <!-- Spotify Liked Songs: pick which to download -->
@@ -2056,7 +2097,17 @@ body[data-pgs="a"] .ph .ph-fab .i { width: 18px; height: 18px; transform: none; 
     <div class="sec-title">Accounts</div>
     <div class="card">
       <div class="field">
-        <label>Spotify Client ID</label>
+        <label>Spotify <span class="muted">(optional)</span></label>
+        <div class="acct-row"><span id="spStatusTxt">Not connected</span><button class="btn sm" id="spStatusBtn" type="button">Log in</button></div>
+        <p class="help">Adds your own Spotify playlists and Liked Songs. Without it, Rover finds music through Deezer.</p>
+      </div>
+      <div class="field">
+        <label>Deezer profile <span class="muted">(optional)</span></label>
+        <div class="acct-row"><span id="dzStatusTxt">Not added</span><button class="btn sm" id="dzStatusBtn" type="button">Add</button></div>
+        <p class="help">Shows your public Deezer playlists in Playlists when you're not using Spotify.</p>
+      </div>
+      <div class="field">
+        <label>Spotify Client ID <span class="muted">(only for logging in to Spotify)</span></label>
         <input type="text" id="fClient" autocomplete="off" spellcheck="false">
         <p class="help">From <a href="https://developer.spotify.com/dashboard" target="_blank">developer.spotify.com/dashboard</a> → your app → Settings. Redirect URI must be <b>http://127.0.0.1:8888/callback</b>.</p>
       </div>
@@ -2980,7 +3031,7 @@ function route() {
   if (!state) return show("offline");
   if (view === "settings") return;
   if (!state.configured) return show("setup");
-  if (!state.logged_in) { $("loginErr").textContent = state.login_error || ""; return show("login"); }
+  if (!state.logged_in && !state.spotify_skip) { $("loginErr").textContent = state.login_error || ""; return show("login"); }
   if (view === "job") return renderJob();
   if (!view || ["setup", "login", "offline"].includes(view)) return show(tab);
   if (view === "playlists" || view === "albums") renderBanners();
@@ -3040,6 +3091,9 @@ $("scrim").onclick = closeSheets;
 // Spotify offline, or it wants a fresh login: say so where the list would be, but never lock you out.
 // Once you've logged in, Rover never sends you back to the login screen; your music always works.
 function spotifyProblem(e, el, stale) {
+  // Spotify limiting requests (not you being offline): say that, and how long it'll be
+  if (e.status === 503 && e.message && e.message !== "offline") {
+    el.textContent = stale ? `These are your playlists from last time. ${e.message}` : `${e.message} Your downloaded music still works.`; return true; }
   if (e.status === 503) { el.textContent = stale ? "You're offline. These are your playlists from last time."
     : "You're offline, so Spotify can't be reached right now. Your downloaded music still works."; return true; }
   if (e.status === 401) {
@@ -3067,14 +3121,80 @@ function refreshSavedCounts() {
     } catch {}
   }, 600);
 }
+// ---- Playlists without Spotify: your public Deezer playlists and Deezer's popular ones ----
+let dzHome = null;
+const noSpotify = () => !!(state && !state.logged_in);
+async function loadDzHome() {
+  $("dzHome").classList.remove("hidden"); $("plErr").textContent = "";
+  $("filter").placeholder = "Search these playlists";
+  if (!dzHome) $("grid").innerHTML = Array(6).fill('<div><div class="skeleton"></div></div>').join("");
+  try { dzHome = await api("/api/deezer_home"); }
+  catch (e) { $("grid").innerHTML = ""; $("plErr").textContent = e.status === 503 ? "You're offline, so Deezer can't be reached right now. Your downloaded music still works." : "Couldn't load playlists: " + e.message; return; }
+  for (const p of [...dzHome.mine, ...dzHome.chart]) p.source = "deezer";
+  playlists = [...dzHome.mine, ...dzHome.chart];
+  renderDzHome();
+}
+function renderDzHome() {
+  if (!dzHome) return;
+  const q = $("filter").value.trim().toLowerCase(), f = l => l.filter(p => !q || p.name.toLowerCase().includes(q));
+  const mine = f(dzHome.mine), chart = f(dzHome.chart), sub = p => `${p.total} track${p.total === 1 ? "" : "s"}`;
+  // no Deezer profile: one card saying what this page is for, with both ways to fill it; with one: just your playlists
+  $("spOff").classList.toggle("hidden", !!dzHome.user);
+  $("dzMineWrap").classList.toggle("hidden", !dzHome.user);
+  $("dzMine").innerHTML = !dzHome.user ? ""
+    : mine.length ? `<div class="grid">${mine.map(p => card(p, sub(p))).join("")}</div>`
+    : `<p class="muted small" style="margin:0 2px 14px">${q ? "None match." : dzHome.mine_error ? "Couldn't load them right now." : `${esc(dzHome.user)} has no public playlists yet.`}</p>`;
+  $("grid").innerHTML = chart.map(p => card(p, sub(p))).join("") || `<p class="muted">${dzHome.chart_error ? "Couldn't load Deezer's playlists right now." : "No playlists match."}</p>`;
+}
+$("spOffDz").onclick = () => dzProfile();
+async function dzProfile() {
+  const v = await askBox({title: "Your Deezer profile", text: "Paste the link to your profile (Deezer › your profile › Share), or type your profile name.",
+    input: "", placeholder: "deezer.com/profile/…", ok: "Add"});
+  if (v === null || v === false) return;
+  try { const r = await api("/api/deezer_profile", {profile: v}); toast(`Added ${r.name}'s Deezer playlists`); state = await api("/api/state"); dzHome = null; if (noSpotify() && view === "playlists") loadDzHome(); }
+  catch (e) { toast(e.message); }
+}
+$("dzProfEdit").onclick = () => {   // change or remove the Deezer profile
+  const items = [["edit", "Change profile…", () => setTimeout(dzProfile, 250)], ["trash", "Remove profile", async () => {
+    try { await api("/api/deezer_profile", {profile: ""}); state = await api("/api/state"); dzHome = null; if (view === "playlists") loadDzHome(); } catch (e) { toast(e.message); }
+  }, "bad"]];
+  $("acImg").style.display = "none";
+  $("acTitle").textContent = "Your Deezer playlists"; $("acSub").textContent = dzHome && dzHome.user ? `Showing ${dzHome.user}'s public playlists` : "";
+  $("acMenu").innerHTML = items.map(([i, l, , c], n) => `<button data-n="${n}" class="${c || ""}">${ico(i)}${esc(l)}</button>`).join("");
+  $("acMenu").onclick = e => { const b = e.target.closest("button"); if (!b) return; closeSheets(); items[+b.dataset.n][2](); };
+  openSheet("actSheet");
+};
+$("spOffLogin").onclick = () => startSpotifyLogin();
+// Settings › Accounts: Spotify and Deezer, both optional
+function acctPaint() {
+  if (!state) return;
+  $("spStatusTxt").textContent = state.logged_in ? "Connected" : "Not connected";
+  $("spStatusBtn").textContent = state.logged_in ? "Log out" : "Log in";
+  $("dzStatusTxt").textContent = state.deezer_user ? state.deezer_user : "Not added";
+  $("dzStatusBtn").textContent = state.deezer_user ? "Remove" : "Add";
+  $("fLogoutWrap").classList.toggle("hidden", !state.logged_in);
+}
+$("spStatusBtn").onclick = () => state && state.logged_in ? $("logoutBtn").click() : startSpotifyLogin();
+$("dzStatusBtn").onclick = async () => {
+  if (state && state.deezer_user) {
+    try { await api("/api/deezer_profile", {profile: ""}); state = await api("/api/state"); dzHome = null; acctPaint(); toast("Deezer profile removed"); } catch (e) { toast(e.message); }
+  } else { await dzProfile(); acctPaint(); }
+};
 async function loadPlaylists(refresh) {
+  if (noSpotify()) return loadDzHome();
+  $("dzHome").classList.add("hidden"); $("filter").placeholder = "Search your playlists";
   const g = $("grid");
   if (!playlists) g.innerHTML = Array(6).fill('<div><div class="skeleton"></div></div>').join("");
   $("plErr").textContent = "";
   api("/api/liked_total").then(r => { likedTotal = r.total; if (playlists) renderGrid(); }).catch(() => {});
   try { playlists = await api("/api/playlists" + (refresh ? "?refresh=1" : "")); renderGrid();
-    if (state && state.spotify_reconnect) spotifyProblem({status: 401}, $("plErr"), true); }
+    try { localStorage.setItem("plLast", JSON.stringify(playlists)); } catch {}   // shown next time Spotify can't be asked
+    try { state = await api("/api/state"); } catch {}
+    if (state && state.spotify_busy) spotifyProblem({status: 503, message: state.spotify_busy}, $("plErr"), true);   // the server's last list, while Spotify is busy
+    else if (state && state.spotify_reconnect) spotifyProblem({status: 401}, $("plErr"), true); }
   catch (e) {
+    if (!playlists) { try { playlists = JSON.parse(localStorage.getItem("plLast") || "null"); } catch {} }
+    if (playlists && (e.status === 503 || e.status === 401)) { renderGrid(); spotifyProblem(e, $("plErr"), true); return; }
     g.innerHTML = "";
     if (spotifyProblem(e, $("plErr"))) return;
     $("plErr").textContent = "Couldn't load playlists: " + e.message;
@@ -3096,10 +3216,12 @@ function renderGrid() {
   $("grid").innerHTML = liked + list.map(p => card(p, `${p.total} track${p.total === 1 ? "" : "s"}`)).join("") ||
     `<p class="muted">No playlists${q ? " match" : " found"}.</p>`;
 }
+$("dzMine").addEventListener("click", e => { const b = e.target.closest(".pl"); if (b) $("grid").dispatchEvent(new CustomEvent("pick", {detail: b.dataset.id})); });
+$("grid").addEventListener("pick", e => { const p = (playlists || []).find(p => p.id === e.detail); if (!p) return; if (isActive(jobFor(p.id))) { curJob = p.id; show("job"); return; } openPreview(p); });
 $("grid").addEventListener("click", e => {
   const b = e.target.closest(".pl"); if (!b) return;
   if (b.dataset.id === "liked") { show("liked"); return; }
-  const p = playlists.find(p => p.id === b.dataset.id);
+  const p = (playlists || []).find(p => p.id === b.dataset.id); if (!p) return;
   if (isActive(jobFor(p.id))) { curJob = p.id; show("job"); return; }
   openPreview(p);
 });
@@ -3108,7 +3230,7 @@ async function openPreview(p) {
   if (p.community) p.backY = scrollY;
   ppItem = p; ppData = null; show("ppv");
   $("ppAuto").classList.toggle("hidden", p.source === "deezer");   // auto-download watches Spotify playlists only
-  $("ppBy").textContent = p.community ? `${p.source === "deezer" ? "Deezer playlist" : "Spotify playlist"}${p.owner ? " · by " + p.owner : ""}` : "";
+  $("ppBy").textContent = p.community || p.source === "deezer" ? `${p.source === "deezer" ? "Deezer playlist" : "Spotify playlist"}${p.owner ? " · by " + p.owner : ""}` : "";
   $("ppImg").src = p.image || BLANK; $("ppName").textContent = p.name;
   document.body.classList.remove("tinted"); setTint(p.image, "ppv");
   $("ppInfo").textContent = `${p.total} track${p.total === 1 ? "" : "s"}`;
@@ -3216,7 +3338,7 @@ $("ppAuto").onclick = async () => {
     toast(on ? "Auto-download on · any song in this playlist that isn’t on your phone downloads by itself" : "Auto-download off");
   } catch (e) { setAutoBtn(!on); toast(e.message); }
 };
-$("filter").addEventListener("input", renderGrid);
+$("filter").addEventListener("input", () => noSpotify() ? renderDzHome() : renderGrid());
 
 /* ---------- Liked Songs ---------- */
 let liked = null, lkSel = new Set(), lkLimit = 200, likedTotal = null;
@@ -3304,7 +3426,7 @@ function artistCard(a) {
 let searchSeq = 0, searchTimer = 0, lastSearched = "";
 const SEARCH_INTRO = "Search for artists, albums and music. If you're offline, this only searches your downloaded music.";
 // offline (or Spotify can't be reached): search your downloaded music instead
-async function localSearch(q, my) {
+async function localSearch(q, my, why = "") {
   if (!lib) try { lib = await api("/api/library"); } catch {}
   if (my !== searchSeq) return;
   sRes = null;
@@ -3312,7 +3434,7 @@ async function localSearch(q, my) {
   const songs = (lib ? lib.songs : []).filter(s => has(s.title) || has(s.artist) || has(s.album));
   const albums = albumList().filter(a => has(a.name) || has(a.artist));
   const artists = [...new Set((lib ? lib.songs : []).map(s => mainArtist(s)).filter(a => a && has(a)))].sort();
-  let html = `<div class="off-note">${ico("down")}<span>${offlineMode() ? "Offline mode is on" : "You're offline"}, so this only searches your downloaded music.</span></div>`;
+  let html = `<div class="off-note">${ico("down")}<span>${offlineMode() ? "Offline mode is on" : why === "busy" ? "Spotify is limiting requests right now" : "You're offline"}, so this only searches your downloaded music.</span></div>`;
   if (!songs.length && !albums.length && !artists.length) html += `<div class="empty">Nothing in your downloaded music matches “${esc(q)}”.</div>`;
   if (artists.length) html += `<div class="sec-h">Artists</div><div class="hscroll">${artists.slice(0, 12).map(a =>
     `<button class="acard round" data-lartist="${esc(a)}"><div class="ph" style="position:relative;overflow:hidden">${esc(a[0])}<img src="${esc(artistUrl(a))}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" onerror="this.remove()"></div><b>${esc(a)}</b><span>Artist</span></button>`).join("")}</div>`;
@@ -3349,7 +3471,7 @@ async function runSearch(q, fromEnter) {
     });
   } catch (err) {
     if (my !== searchSeq) return;
-    if (err.status === 503 || !err.status) return localSearch(q, my);   // offline: your music instead
+    if (err.status === 503 || !err.status) return localSearch(q, my, err.status === 503 && err.message && err.message !== "offline" ? "busy" : "");   // offline, or Spotify busy: your music instead
     $("searchRes").innerHTML = ""; sRes = null;
     if (spotifyProblem(err, $("albumEmpty"))) { $("albumEmpty").classList.remove("hidden"); return; }
     $("albumEmpty").textContent = "Search failed: " + err.message; $("albumEmpty").classList.remove("hidden");
@@ -3433,7 +3555,7 @@ function fySeeds() {
 }
 async function loadForYou(force) {
   const box = $("forYou");
-  if (!state || !state.logged_in || $("albumQ").value.trim() || offlineMode()) { box.classList.add("hidden"); return; }
+  if (!state || !state.configured || $("albumQ").value.trim() || offlineMode()) { box.classList.add("hidden"); return; }
   box.classList.remove("hidden");
   $("albumEmpty").classList.add("hidden");   // the intro isn't needed while For you is showing
   if (fyData && !force && Date.now() - fyAt < 30 * 60 * 1000) { renderForYou(); return; }
@@ -3625,7 +3747,7 @@ async function openSArtist(id, back) {
   sArtist = a;
   $("saHero").innerHTML = `<div class="letter">${esc(a.name[0].toUpperCase())}</div>${a.image ? `<img src="${esc(a.image)}" alt="" onerror="this.remove()">` : ""}<h1 id="saName"></h1>`;
   $("saName").textContent = a.name;
-  $("saSub").textContent = a.source === "deezer" ? "From Deezer while Spotify is busy" : a.genres.join(" · ");
+  $("saSub").textContent = a.source === "deezer" ? (state && state.logged_in ? "From Deezer while Spotify is busy" : "") : a.genres.join(" · ");
   let html = "";
   const mineN = lib ? lib.songs.filter(s => s.artist.toLowerCase() === a.name.toLowerCase()).length : 0;
   html += `<div class="seg" id="saSeg" style="margin-top:6px"><button data-v="all" class="on">All songs</button><button data-v="mine">Downloaded only${mineN ? ` (${mineN})` : ""}</button></div><div id="saAll">`;
@@ -4505,6 +4627,9 @@ $("arList").addEventListener("click", e => {
 let curArtist = null;
 // Online: the artist's Spotify page (every song, downloaded or not). Offline: just your downloads.
 async function openArtist(name, opts = {}) {
+  if (!opts.local && navigator.onLine && state && !state.logged_in && state.configured) {   // without Spotify: their page from Deezer
+    closeFull(); ARTIST_NAMES["dzq:" + name] = name; sOpen("artist", "dzq:" + name); return;
+  }
   if (!opts.local && navigator.onLine && state && state.logged_in) {
     closeFull();
     let id = null;
@@ -6120,7 +6245,7 @@ function modeHelp(best) {
 async function loadSettings() {
   try { settings = await api("/api/settings"); } catch (e) { toast("Couldn't load settings"); return; }
   const s = settings, q = s.quality, a = s.album_art;
-  $("fClient").value = s.client_id; $("fUser").value = s.username; $("fPass").value = s.password;
+  $("fClient").value = s.client_id; $("fUser").value = s.username; $("fPass").value = s.password; acctPaint();
   $("fShare").checked = s.share_downloads; $("fMissing").checked = q.allow_missing_info;
   $("fShareWifi").checked = !!s.share_wifi_only;
   s.share_dirs = [...(s.share_dirs || [])];
@@ -6376,7 +6501,7 @@ $("dedupeBtn").onclick = async () => {
   try { const r = await api("/api/library/dedupe", {}); lib = null; toast(r.removed ? `Removed ${r.removed} copies, freed ${mb(r.freed)}` : "No duplicates found"); }
   catch (e) { toast(e.message); }
 };
-$("logoutBtn").onclick = async () => { await api("/api/logout", {}); playlists = null; toast("Logged out"); state = await api("/api/state"); view = null; route(); };
+$("logoutBtn").onclick = async () => { await api("/api/logout", {}); playlists = null; dzHome = null; toast("Logged out of Spotify"); state = await api("/api/state"); view = null; route(); };
 $("quitBtn").onclick = async () => {
   if (!await askBox({title: "Quit Rover?", text: "Downloads stop until you open it again. They’ll pick up where they left off.", ok: "Quit", danger: true})) return;
   audio.pause();
@@ -6388,7 +6513,16 @@ $("quitBtn").onclick = async () => {
 // Android back button: close what's open, else go back a screen; false = leave the app
 // Spotify login. In the Android app it opens in your browser (so Google sign-in works too),
 // then the browser sends you back to the app and it picks up the login by itself.
+// "Use without Spotify": Rover works through Deezer; logging in stays possible any time (Playlists, or Settings)
+$("skipSpBtn").onclick = async () => {
+  try { await api("/api/spotify_skip", {skip: true}); state = await api("/api/state"); } catch (e) { toast(e.message); return; }
+  playlists = null; view = null; route();
+};
 async function startSpotifyLogin(errEl) {
+  if (state && !state.spotify_ready) {   // no Spotify Client ID yet: that's in Settings
+    show("settings"); setTimeout(() => { const f = $("fClient"); if (f) { f.scrollIntoView({block: "center"}); f.focus(); } }, 200);
+    toast("Add your Spotify Client ID first"); return;
+  }
   try {
     const {url} = await api("/api/login", {});
     if (APP && APP.openExternal) {
@@ -6399,6 +6533,8 @@ async function startSpotifyLogin(errEl) {
 }
 window.afterLogin = async () => {   // called by the app when the browser sends you back
   try { state = await api("/api/state"); } catch {}
+  if (state && state.logged_in && state.spotify_skip) { try { await api("/api/spotify_skip", {skip: false}); state = await api("/api/state"); } catch {} }
+  dzHome = null;
   playlists = null; liked = null;
   if (view === "liked") loadLiked(true);
   view = view === "login" ? null : view; route();

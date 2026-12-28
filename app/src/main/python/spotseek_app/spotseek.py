@@ -142,6 +142,12 @@ def load_config():
                  f"  cp config.example.toml config.toml && nano config.toml")
     with open(CONFIG_PATH, "rb") as f:
         cfg = tomllib.load(f)
+    sp = cfg.setdefault("spotify", {})
+    sp.setdefault("client_id", "")
+    sp.setdefault("skip", False)          # you chose to use Rover without Spotify (you can log in any time)
+    dz = cfg.setdefault("deezer", {})
+    dz.setdefault("user", "")             # your Deezer profile (optional): its public playlists show in Playlists
+    dz.setdefault("user_name", "")
     q = cfg.setdefault("quality", {})
     q.setdefault("formats", ["flac", "mp3"])
     if "best_first" not in q:
@@ -788,6 +794,65 @@ def deezer_artist_popular(dzid):
         if len(out) >= 10:
             break
     return out
+
+
+def deezer_search(query):
+    """Artists, albums and songs from Deezer, shaped like Spotify.search() (for using Rover without Spotify)."""
+    enc = urllib.parse.urlencode({"q": query, "limit": 10})
+    def get(kind):
+        try:
+            return deezer_get(f"/search/{kind}?{enc}").get("data") or []
+        except Exception:
+            return []
+    artists = [{"id": f"dzar{a['id']}", "name": a.get("name") or "", "image": a.get("picture_medium") or a.get("picture_big"),
+                "genres": [], "popularity": None, "followers": a.get("nb_fan")} for a in get("artist") if a.get("id")]
+    albums = [_dz_album_card(a) for a in get("album") if a.get("id") and (a.get("record_type") or "album") != "compile"]
+    tracks, seen = [], set()
+    for t in get("track"):
+        if not t.get("id"):
+            continue
+        ar, al = t.get("artist") or {}, t.get("album") or {}
+        k = (norm(clean_title(t.get("title") or "")), norm(ar.get("name") or ""))
+        if k in seen:
+            continue
+        seen.add(k)
+        tracks.append({"id": f"dz{t['id']}", "title": t.get("title") or "", "artists": [ar.get("name") or ""],
+                       "artist_ids": [f"dzar{ar['id']}"] if ar.get("id") else [], "album": al.get("title") or "",
+                       "duration": t.get("duration") or 0, "image": al.get("cover_medium"),
+                       "image_large": al.get("cover_xl") or al.get("cover_big"),
+                       "explicit": bool(t.get("explicit_lyrics")), "isrc": t.get("isrc") or "", "popularity": None})
+    return {"artists": artists, "albums": albums, "tracks": tracks, "source": "deezer"}
+
+
+def _dz_playlist_card(p):
+    return {"id": f"dz:{p.get('id')}", "name": p.get("title") or "", "owner": (p.get("user") or p.get("creator") or {}).get("name", ""),
+            "total": p.get("nb_tracks") or 0, "image": p.get("picture_medium") or p.get("picture_big") or p.get("picture")}
+
+
+def deezer_user_find(text):
+    """Your Deezer profile from a link (deezer.com/profile/123), its number, or your profile name."""
+    text = (text or "").strip()
+    m = re.search(r"profile/(\d+)", text) or re.fullmatch(r"(\d+)", text)
+    if m:
+        u = deezer_get(f"/user/{m.group(1)}")
+        return {"id": str(u.get("id")), "name": u.get("name") or ""}
+    rows = deezer_get("/search/user?" + urllib.parse.urlencode({"q": text, "limit": 10})).get("data") or []
+    exact = [r for r in rows if norm(r.get("name", "")) == norm(text)]
+    r = (exact or rows or [None])[0]
+    if not r:
+        raise LookupError("No Deezer profile with that name")
+    return {"id": str(r.get("id")), "name": r.get("name") or ""}
+
+
+def deezer_user_playlists(uid):
+    """Someone's public Deezer playlists (newest first, as Deezer lists them)."""
+    rows = deezer_get(f"/user/{uid}/playlists?limit=100").get("data") or []
+    return [_dz_playlist_card(p) for p in rows if p.get("id") and (p.get("public", True))]
+
+
+def deezer_chart_playlists():
+    rows = deezer_get("/chart/0/playlists?limit=30").get("data") or []
+    return [_dz_playlist_card(p) for p in rows if p.get("id")]
 
 
 def deezer_find_album(name, artist):
