@@ -886,6 +886,27 @@ def song_cover(path):
     return cached_image(url)
 
 
+_ARTIST_CACHE = {}
+_ARTIST_LOCK = threading.Lock()
+
+
+def artist_cached(kind, aid, fetch, ttl=1800):
+    """Spotify artist data, kept for a while: artist pages ask for a lot, and asking again every few
+    seconds (while songs download) got Rover rate-limited."""
+    key = (kind, aid)
+    with _ARTIST_LOCK:
+        hit = _ARTIST_CACHE.get(key)
+        if hit and time.time() - hit[0] < ttl:
+            return hit[1]
+    val = fetch()
+    with _ARTIST_LOCK:
+        _ARTIST_CACHE[key] = (time.time(), val)
+        if len(_ARTIST_CACHE) > 200:
+            for k, _v in sorted(_ARTIST_CACHE.items(), key=lambda kv: kv[1][0])[:50]:
+                _ARTIST_CACHE.pop(k, None)
+    return val
+
+
 def artist_picture(name, aid=None):
     if not name:
         return None
@@ -1100,7 +1121,7 @@ class Handler(BaseHTTPRequestHandler):
                                        "storage": engine().library.mode})
             if path == "/api/playlist":
                 return self.send_json({"name": q.get("name", ""), "files": engine().playlist_songs(q.get("name", ""))})
-            if path == "/api/song_playlists":   # the song menu's "In playlists & album": which playlists have this song
+            if path == "/api/song_playlists":   # the song menu's "View inclusions": which playlists have this song
                 return self.send_json({"playlists": engine().playlists_with(q.get("f", ""))})
             if path == "/api/albums":
                 return self.send_json(spotify().search_albums(q.get("q", "")) if q.get("q", "").strip() else [])
@@ -1178,20 +1199,49 @@ class Handler(BaseHTTPRequestHandler):
                         t["file"] = e.library.path_for(k) if k else None
                 return self.send_json(res)
             if path == "/api/artist":
-                sp = spotify()
-                a = sp.artist(q["id"])
+                # the artist and their albums (kept for 30 minutes, so going back and forth asks Spotify nothing).
+                # Spotify busy or unreachable: the same page from Deezer instead
+                aid, name = q["id"], q.get("name", "").strip()
+                if aid.startswith("dzar"):
+                    return self.send_json(artist_cached("dzartist", aid, lambda: ss.deezer_artist("", aid[4:])))
+                if aid.startswith("dzq:"):   # opened by name while Spotify couldn't be asked
+                    return self.send_json(artist_cached("dzartist:" + aid[4:].lower(), aid, lambda: ss.deezer_artist(aid[4:], keep_id=aid)))
                 try:
-                    top = sp.artist_popular(a["id"], a["name"])
-                except Exception:
-                    top = []
+                    a = artist_cached("artist", aid, lambda: spotify().artist(aid))
+                except Exception as err:
+                    if not name:
+                        raise
+                    try:
+                        a = artist_cached("dzartist:" + name.lower(), aid, lambda: ss.deezer_artist(name, keep_id=aid))
+                    except Exception:
+                        raise err
+                return self.send_json(a)
+            if path == "/api/artist_popular":
+                # their popular songs, asked separately (it's the slowest part), with which ones you already have
+                aid, name, dz = q.get("id", ""), q.get("name", "").strip(), q.get("dz", "").strip()
+                if aid.startswith("dzar") and not dz:
+                    dz = aid[4:]
+                if dz:   # an artist page that came from Deezer
+                    top = artist_cached("dzpopular", dz, lambda: ss.deezer_artist_popular(dz))
+                else:
+                    if not name:
+                        return self.send_json({"error": "name"}, 400)
+                    try:
+                        top = artist_cached("popular", aid, lambda: spotify().artist_popular(aid, name))
+                    except Exception as err:
+                        try:
+                            f = ss.deezer_find_artist(name)
+                            top = artist_cached("dzpopular", str(f["id"]), lambda: ss.deezer_artist_popular(f["id"])) if f else []
+                        except Exception:
+                            raise err
+                top = [dict(t) for t in top]
                 e = engine()
                 with e.lock:
                     for t in top:
                         k = e.library.find(ss.Track(id=t["id"], title=t["title"], artists=t["artists"],
                                                     album=t["album"], duration=t["duration"], art_url=None))
                         t["file"] = e.library.path_for(k) if k else None
-                a["popular"] = top
-                return self.send_json(a)
+                return self.send_json({"id": aid, "popular": top})
             if path == "/api/search_playlists":
                 # public playlists for Search: people's Spotify playlists, plus Deezer's (editorial ones and charts too)
                 # page (0, 1, 2…) is for the full-screen list, which loads more as you scroll
@@ -1256,9 +1306,32 @@ class Handler(BaseHTTPRequestHandler):
                     {"id": t.id, "title": t.title, "artists": ", ".join(t.artists), "duration": t.duration, "file": f}
                     for t, f in zip(tracks, files)]})
             if path == "/api/album":
+                if q["id"].startswith("dz"):   # an album from a Deezer artist page: the same page, from Deezer
+                    card, tracks = ss.deezer_album(q["id"])
+                    e = engine()
+                    with e.lock:
+                        saved = [bool(e.library.find(t)) for t in tracks]
+                    return self.send_json({**card, "tracks": [{"title": t.title, "artists": ", ".join(t.artists), "duration": t.duration,
+                                                               "saved": s} for t, s in zip(tracks, saved)]})
                 sp = spotify()
-                raw = sp.album(q["id"])
-                tracks = sp.album_tracks(q["id"])
+                try:
+                    raw = sp.album(q["id"])
+                    tracks = sp.album_tracks(q["id"])
+                except Exception as err:   # Spotify busy or unreachable: the same album from Deezer, found by name
+                    dzid = None
+                    try:
+                        if q.get("name"):
+                            dzid = ss.deezer_find_album(q["name"], q.get("artist", ""))
+                    except Exception:
+                        dzid = None
+                    if not dzid:
+                        raise err
+                    card, tracks = ss.deezer_album(dzid)
+                    e = engine()
+                    with e.lock:
+                        saved = [bool(e.library.find(t)) for t in tracks]
+                    return self.send_json({**card, "tracks": [{"title": t.title, "artists": ", ".join(t.artists), "duration": t.duration,
+                                                               "saved": s} for t, s in zip(tracks, saved)]})
                 e = engine()
                 with e.lock:
                     saved = [bool(e.library.find(t)) for t in tracks]
@@ -1337,6 +1410,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
         except ss.NeedLogin:
             self.send_json({"error": "login"}, 401)
+        except ss.SpotifyBusy as e:
+            self.send_json({"error": str(e)}, 503)
         except ss.SpotifyOffline:
             self.send_json({"error": "offline"}, 503)
         except Exception as e:
@@ -1485,6 +1560,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
         except ss.NeedLogin:
             self.send_json({"error": "login"}, 401)
+        except ss.SpotifyBusy as e:
+            self.send_json({"error": str(e)}, 503)
         except ss.SpotifyOffline:
             self.send_json({"error": "offline"}, 503)
         except Exception as e:

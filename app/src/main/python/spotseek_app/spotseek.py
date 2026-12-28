@@ -89,6 +89,11 @@ class SpotifyOffline(Exception):
     """Spotify couldn't be reached (no internet, or it didn't answer). The saved login is kept."""
 
 
+class SpotifyBusy(Exception):
+    """Spotify asked Rover to wait before asking again (too many requests). Rover doesn't sit waiting:
+    it says so straight away, and asks nothing more until the wait is over."""
+
+
 class Stopped(Exception):
     """Raised when the user presses Stop."""
 
@@ -391,10 +396,18 @@ class Spotify:
             # no internet: never a reason to log in again
             raise SpotifyOffline(str(getattr(e, "reason", e)))
 
+    def _busy_check(self):
+        left = getattr(self, "busy_until", 0) - time.time()
+        if left > 0:
+            mins = int(left // 60) + 1
+            raise SpotifyBusy(f"Spotify is limiting requests right now. Try again in {mins} minute{'s' if mins != 1 else ''}."
+                              if left > 60 else "Spotify is limiting requests right now. Try again in a moment.")
+
     def get(self, url):
         if not url.startswith("http"):
             url = self.API + url
         for _ in range(5):
+            self._busy_check()
             self._ensure_token()
             req = urllib.request.Request(url, headers={"Authorization": f"Bearer {self.token['access_token']}"})
             try:
@@ -402,7 +415,14 @@ class Spotify:
                     return json.load(r)
             except urllib.error.HTTPError as e:
                 if e.code == 429:
-                    time.sleep(int(e.headers.get("Retry-After", "5")) + 1)
+                    try:
+                        wait = int(e.headers.get("Retry-After", "5"))
+                    except ValueError:
+                        wait = 5
+                    if wait > 8:   # a long wait: don't hang (that's what kept pages loading forever); say so instead
+                        self.busy_until = time.time() + wait
+                        self._busy_check()
+                    time.sleep(wait + 1)
                 elif e.code == 401:
                     self.token["expires_at"] = 0
                 else:
@@ -703,6 +723,109 @@ def deezer_get(path):
     if isinstance(data, dict) and data.get("error"):
         raise LookupError(str(data["error"].get("message") or "Deezer error"))
     return data
+
+
+# ---- Deezer stand-ins for Spotify's artist and album pages (used while Spotify is limiting requests or can't
+# be reached). They give the same shape of data as the Spotify versions, so the pages look the same.
+def _dz_album_card(a, artist_name=""):
+    rt = (a.get("record_type") or "album").lower()
+    ar = a.get("artist") or {}
+    return {"id": f"dz{a.get('id')}", "name": a.get("title") or "",
+            "artist": ar.get("name") or artist_name,
+            "artist_id": f"dzar{ar['id']}" if ar.get("id") else None,
+            "year": (a.get("release_date") or "")[:4],
+            "type": "album" if rt == "album" else ("compilation" if rt == "compile" else "single"),
+            "total": a.get("nb_tracks") or 0,
+            "image": a.get("cover_medium") or a.get("cover_big"), "image_large": a.get("cover_xl") or a.get("cover_big"),
+            "date": a.get("release_date") or ""}
+
+
+def deezer_find_artist(name, dzid=None):
+    if dzid:
+        return deezer_get(f"/artist/{dzid}")
+    rows = deezer_get("/search/artist?" + urllib.parse.urlencode({"q": name, "limit": 10})).get("data") or []
+    exact = [r for r in rows if norm(r.get("name", "")) == norm(name)]
+    return (exact or rows or [None])[0]
+
+
+def deezer_artist(name, dzid=None, keep_id=None):
+    """An artist page from Deezer: like Spotify.artist() (albums and singles, newest first; no compilations)."""
+    a = deezer_find_artist(name, dzid)
+    if not a or not a.get("id"):
+        raise LookupError("Deezer doesn't know this artist")
+    rows = deezer_get(f"/artist/{a['id']}/albums?limit=100").get("data") or []
+    cards, seen = [], set()
+    for x in sorted(rows, key=lambda x: x.get("release_date") or "", reverse=True):
+        c = _dz_album_card(x, a.get("name", ""))
+        k = (c["name"].lower(), c["type"])
+        if c["type"] == "compilation" or k in seen:
+            continue
+        seen.add(k)
+        cards.append(c)
+    return {"id": keep_id or f"dzar{a['id']}", "name": a.get("name", ""),
+            "image": a.get("picture_xl") or a.get("picture_big") or a.get("picture_medium"), "genres": [],
+            "albums": [c for c in cards if c["type"] == "album"], "singles": [c for c in cards if c["type"] != "album"],
+            "source": "deezer", "dz_id": a["id"]}
+
+
+def deezer_artist_popular(dzid):
+    """An artist's top songs from Deezer, like Spotify.artist_popular()."""
+    rows = deezer_get(f"/artist/{dzid}/top?limit=30").get("data") or []
+    out, seen = [], set()
+    for t in rows:
+        ar, al = t.get("artist") or {}, t.get("album") or {}
+        if str(ar.get("id")) != str(dzid):
+            continue
+        title = t.get("title") or ""
+        key = norm(clean_title(title))
+        if not title or key in seen:
+            continue
+        seen.add(key)
+        out.append({"id": f"dz{t.get('id')}", "title": title, "artists": [ar.get("name") or ""], "artist_ids": [],
+                    "album": al.get("title") or "", "duration": t.get("duration") or 0,
+                    "image": al.get("cover_medium"), "image_large": al.get("cover_xl") or al.get("cover_big"),
+                    "explicit": bool(t.get("explicit_lyrics")), "isrc": t.get("isrc") or ""})
+        if len(out) >= 10:
+            break
+    return out
+
+
+def deezer_find_album(name, artist):
+    """A Deezer album id by name and artist (for when Spotify can't be asked)."""
+    rows = deezer_get("/search/album?" + urllib.parse.urlencode({"q": f'artist:"{artist}" album:"{name}"', "limit": 10})).get("data") or []
+    if not rows:
+        rows = deezer_get("/search/album?" + urllib.parse.urlencode({"q": f"{artist} {name}", "limit": 10})).get("data") or []
+    want = norm(clean_title(name))
+    exact = [r for r in rows if norm(clean_title(r.get("title", ""))) == want and norm((r.get("artist") or {}).get("name", "")) == norm(artist)]
+    best = (exact or [r for r in rows if norm(clean_title(r.get("title", ""))) == want] or [None])[0]
+    return best and best.get("id")
+
+
+def deezer_album(num):
+    """(album card plus label and date, its Tracks) for a Deezer album id, like Spotify's album + album_tracks."""
+    num = str(num).replace("dz", "", 1) if str(num).startswith("dz") else str(num)
+    a = deezer_get(f"/album/{num}")
+    rows, index = [], 0
+    while index < 500:
+        page = deezer_get(f"/album/{num}/tracks?limit=100&index={index}")
+        got = page.get("data") or []
+        rows += got
+        index += len(got)
+        if not got or not page.get("next"):
+            break
+    card = _dz_album_card(a)
+    artist = (a.get("artist") or {}).get("name") or ""
+    tracks = []
+    for t in rows:
+        if not t or not t.get("title"):
+            continue
+        tracks.append(Track(id=f"dz{t.get('id')}", title=t["title"], artists=[(t.get("artist") or {}).get("name") or artist],
+                            album=a.get("title") or "", duration=t.get("duration") or 0,
+                            art_url=card["image_large"], thumb=card["image"],
+                            album_total=a.get("nb_tracks") or len(rows), explicit=bool(t.get("explicit_lyrics")),
+                            album_type=card["type"], album_date=a.get("release_date") or "",
+                            track_no=t.get("track_position") or 0, disc_no=t.get("disk_number") or 0, album_artist=artist))
+    return dict(card, label=a.get("label") or "", date=a.get("release_date") or ""), tracks
 
 
 def deezer_playlist_tracks(pid):

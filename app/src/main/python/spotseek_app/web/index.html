@@ -121,7 +121,22 @@
   .banner .x { width: 32px; height: 32px; border-radius: 6px; display: grid; place-items: center; color: var(--dim); font-size: calc(20px * var(--ts, 1)); flex: none; }
   .mini-bar { height: 4px; background: var(--line); border-radius: 2.5px; margin-top: 6px; overflow: hidden; }
   .mini-bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .4s; }
-  .banners { margin-bottom: 6px; }
+  .banners { margin-bottom: 6px; --bh: 74px; }
+  /* several downloads: stacked, a sliver of each peeking out underneath; tap to open them out, "Show less" to stack again */
+  .banner { position: relative; transition: margin-top .32s cubic-bezier(.2,.8,.25,1), transform .32s cubic-bezier(.2,.8,.25,1), opacity .25s ease, clip-path .32s cubic-bezier(.2,.8,.25,1);
+    transform-origin: 50% 100%; clip-path: inset(0 0 0 0 round var(--r)); }
+  .banner > * { transition: opacity .2s ease; }
+  .banners.stack .banner:nth-child(n+2) { margin-top: calc(-1 * var(--bh) - 2px); }
+  .banners.stack .banner:nth-child(n+2) > * { opacity: 0; }
+  /* the cards behind show only their edge below the one in front (the cards are see-through, so nothing else of them) */
+  .banners.stack .banner:nth-child(n+2) { clip-path: inset(calc(100% - 9px) 0 0 0 round 0 0 var(--r) var(--r)); }
+  .banners.stack .banner:nth-child(2) { transform: scaleX(.95); }
+  .banners.stack .banner:nth-child(3) { transform: scaleX(.9); }
+  .banners.stack .banner:nth-child(4) { transform: scaleX(.85); }
+  .banners.stack .banner:nth-child(n+5) { transform: scaleX(.8); opacity: 0; pointer-events: none; margin-top: calc(-1 * var(--bh) - 10px); }
+  .banners.stack .banner:first-child .x { display: none; }
+  .bn-less { display: none; margin: -2px 0 8px auto; padding: 6px 12px; border-radius: 999px; background: var(--card2); border: 1px solid var(--line); color: var(--dim); font-size: calc(13px * var(--ts, 1)); }
+  .banners.open .bn-less { display: block; }
 
   .search { display: flex; align-items: center; gap: 8px; background: var(--card); border-radius: 7px;
     padding: 0 14px; height: 46px; margin-bottom: 14px; }
@@ -3274,7 +3289,9 @@ $("lkTest").onclick = () => startLiked(true);
 /* ---------- search Spotify (Spotify-style results, artist and album pages) ---------- */
 let sRes = null, sStack = [];
 const albumSub = a => `${a.type === "single" ? "Single" : a.type === "compilation" ? "Compilation" : "Album"}${a.year ? " · " + a.year : ""}`;
+const ALBUM_INFO = {};   // album id -> name and artist (if Spotify is busy, the album page comes from Deezer, found by these)
 function albumCard(a, withArtist) {
+  ALBUM_INFO[a.id] = {name: a.name, artist: (a.artist || "").split(", ")[0]};
   return `<button class="acard" data-album="${esc(a.id)}">${a.image ? `<img src="${esc(a.image)}" loading="lazy" alt="">` : '<div class="ph">♪</div>'}
     <b>${esc(a.name)}</b><span>${esc(withArtist ? `${albumSub(a)} · ${a.artist}` : albumSub(a))}</span></button>`;
 }
@@ -3351,7 +3368,10 @@ const pvAudio = new Audio(); pvAudio.preload = "none";
 // songs you already have get a same-sized solid play circle (tap the row to play your copy), so every
 // row lines up with the preview buttons instead of some starting with a number
 const MINE = '<span class="pv mine" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg></span>';
-let pvEl = null, pvKey = "", pvResume = false, pvSeq = 0;
+let pvEl = null, pvKey = "", pvResume = false, pvSeq = 0, pvUrl = "";
+// the ring only follows this preview's own audio (the last one still reports its place once after it's paused,
+// which made a new ring jump to where the old song was, then back to the start)
+const pvMine = () => !!pvUrl && pvAudio.src === pvUrl && !pvAudio.seeking && pvAudio.duration > 0 && pvEl && !pvEl.classList.contains("wait");
 // Song lists redraw themselves now and then (download progress, for example). The playing preview is
 // remembered by which song it is, not by the button, so after a redraw the new button picks up the
 // stop icon and progress ring again. (Before, the ring and stop icon were lost while the preview played on.)
@@ -3360,7 +3380,7 @@ function pvReattach() {
   const n = [...document.querySelectorAll(".pv")].find(b => b.dataset.k === pvKey);
   if (!n) return;
   pvEl = n; n.classList.add("on"); n.innerHTML = PV_STOP;
-  if (pvAudio.duration) n.style.setProperty("--pp", (pvAudio.currentTime / pvAudio.duration * 100).toFixed(1));
+  if (pvMine()) n.style.setProperty("--pp", (pvAudio.currentTime / pvAudio.duration * 100).toFixed(1));
 }
 new MutationObserver(() => { if (pvEl && !pvEl.isConnected) pvReattach(); }).observe(document.body, {childList: true, subtree: true});
 const PV_PLAY = '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg>', PV_STOP = '<svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg>';
@@ -3372,7 +3392,7 @@ function pvButton(o) {
 function stopPreview(resume = true) {
   pvSeq++;
   if (pvEl) { pvEl.classList.remove("on", "wait"); pvEl.innerHTML = PV_PLAY; pvEl.style.removeProperty("--pp"); }
-  pvEl = null; pvKey = "";
+  pvEl = null; pvKey = ""; pvUrl = "";
   if (!pvAudio.paused) pvAudio.pause();
   if (resume && pvResume) { pvResume = false; audio.play(); }
   pvResume = false;
@@ -3382,7 +3402,7 @@ async function startPreview(el) {
   const same = pvEl === el || (!!pvEl && pvKey === el.dataset.k), keep = pvResume;   // going from one preview to the next keeps the "carry on afterwards"
   stopPreview(same);
   if (same) return;
-  pvEl = el; pvKey = el.dataset.k || ""; const seq = pvSeq; el.classList.add("on", "wait"); el.innerHTML = PV_STOP;
+  pvEl = el; pvKey = el.dataset.k || ""; const seq = pvSeq; el.classList.add("on", "wait"); el.innerHTML = PV_STOP; el.style.setProperty("--pp", "0");
   pvResume = keep || (!!player.file && !audio.paused);
   if (pvResume) audio.pause();
   try {
@@ -3390,11 +3410,11 @@ async function startPreview(el) {
     const r = await api("/api/preview?" + qs);
     if (seq !== pvSeq) return;
     if (!r.url) { toast("No preview for this song"); stopPreview(); return; }
-    pvAudio.src = r.url; await pvAudio.play();
+    pvAudio.src = r.url; pvUrl = pvAudio.src; await pvAudio.play();
     if (seq === pvSeq && pvEl) pvEl.classList.remove("wait");
   } catch (e) { if (seq === pvSeq) { toast(e.status === 503 ? "Previews need an internet connection" : "Couldn't play the preview"); stopPreview(); } }
 }
-pvAudio.ontimeupdate = () => { pvReattach(); if (pvEl && pvAudio.duration) pvEl.style.setProperty("--pp", (pvAudio.currentTime / pvAudio.duration * 100).toFixed(1)); };
+pvAudio.ontimeupdate = () => { pvReattach(); if (pvMine()) pvEl.style.setProperty("--pp", (pvAudio.currentTime / pvAudio.duration * 100).toFixed(1)); };
 pvAudio.onended = () => stopPreview();
 document.addEventListener("click", e => {
   const b = e.target.closest(".pv:not(.mine)"); if (!b) return;
@@ -3458,8 +3478,8 @@ document.addEventListener("click", async e => {
     try {
       const r = await api("/api/search?q=" + encodeURIComponent(a.dataset.fya));
       const hit = (r.artists || []).find(x => x.name.toLowerCase() === a.dataset.fya.toLowerCase()) || (r.artists || [])[0];
-      if (hit) sOpen("artist", hit.id); else toast("Couldn't find that artist");
-    } catch (err) { toast(err.message); }
+      if (hit) { ARTIST_NAMES[hit.id] = hit.name; sOpen("artist", hit.id); } else toast("Couldn't find that artist");
+    } catch (err) { sOpen("artist", "dzq:" + a.dataset.fya); }   // Spotify busy: their page from Deezer
     return;
   }
   const d = e.target.closest("[data-fyr]");
@@ -3562,20 +3582,50 @@ function sBack() {
   if (prev.view === "sartist" && top) { openSArtist(top.id, true); }
   else show("albums");
 }
+const ARTIST_NAMES = {};   // artist id -> name (if Spotify is busy, the artist page comes from Deezer, found by name)
 document.addEventListener("click", e => {
   if (!["albums", "sartist", "salbum"].includes(view)) return;
-  const a = e.target.closest("[data-artist]"); if (a) { sOpen("artist", a.dataset.artist); return; }
+  const a = e.target.closest("[data-artist]");
+  if (a) { const n = a.dataset.aname || (a.querySelector("b") || {}).textContent; if (n) ARTIST_NAMES[a.dataset.artist] = n.trim(); sOpen("artist", a.dataset.artist); return; }
   const b = e.target.closest("[data-album]"); if (b) { sOpen("album", b.dataset.album); }
 });
 let sArtist = null, sAlbum = null;
+// a request that gives up after a while instead of loading forever
+async function apiWithin(path, ms) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(path, {signal: ctl.signal});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.error === "offline" ? "Spotify can't be reached right now." : (j.error || r.statusText)); e.status = r.status; throw e; }
+    return j;
+  } catch (e) { if (e.name === "AbortError") throw new Error("Spotify is taking too long to answer."); throw e; }
+  finally { clearTimeout(t); }
+}
+let SA_TOK = 0;
 async function openSArtist(id, back) {
+  const tok = ++SA_TOK;
   show("sartist");
   $("saHero").innerHTML = '<h1 id="saName"></h1>'; $("saSub").textContent = ""; $("saBody").innerHTML = '<div class="empty">Loading…</div>';
-  try { sArtist = await api("/api/artist?id=" + encodeURIComponent(id)); } catch (e) { $("saBody").innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
-  const a = sArtist;
+  // the artist, then their popular songs, and the page is drawn once; Popular failing doesn't stop the page
+  const enc = encodeURIComponent(id);
+  let a;
+  try { a = await apiWithin(`/api/artist?id=${enc}&name=${encodeURIComponent(ARTIST_NAMES[id] || "")}`, 25000); }
+  catch (e) {
+    if (tok !== SA_TOK) return;
+    $("saBody").innerHTML = `<div class="empty">${esc(e.message)}<br><button class="btn sm" id="saRetry" style="margin-top:10px">Try again</button></div>`;
+    $("saRetry").onclick = () => openSArtist(id, back);
+    return;
+  }
+  if (tok !== SA_TOK) return;
+  let pop = null;
+  try { pop = await apiWithin(`/api/artist_popular?id=${enc}&name=${encodeURIComponent(a.name)}${a.dz_id ? "&dz=" + a.dz_id : ""}`, 25000); } catch {}
+  ARTIST_NAMES[id] = a.name;
+  if (tok !== SA_TOK || view !== "sartist") return;
+  a.popular = (pop && pop.popular) || [];
+  sArtist = a;
   $("saHero").innerHTML = `<div class="letter">${esc(a.name[0].toUpperCase())}</div>${a.image ? `<img src="${esc(a.image)}" alt="" onerror="this.remove()">` : ""}<h1 id="saName"></h1>`;
   $("saName").textContent = a.name;
-  $("saSub").textContent = a.genres.join(" · ");
+  $("saSub").textContent = a.source === "deezer" ? "From Deezer while Spotify is busy" : a.genres.join(" · ");
   let html = "";
   const mineN = lib ? lib.songs.filter(s => s.artist.toLowerCase() === a.name.toLowerCase()).length : 0;
   html += `<div class="seg" id="saSeg" style="margin-top:6px"><button data-v="all" class="on">All songs</button><button data-v="mine">Downloaded only${mineN ? ` (${mineN})` : ""}</button></div><div id="saAll">`;
@@ -3635,7 +3685,7 @@ function watchPopular() {
   watchPopular.h = setTimeout(async () => {
     if (view !== "sartist" || !sArtist) return;
     const pending = sArtist.popular.some(t => isActive(jobFor("track:" + t.id)));
-    try { const fresh = await api("/api/artist?id=" + encodeURIComponent(sArtist.id)); if (fresh.id === sArtist.id) { sArtist.popular = fresh.popular; renderPopular(); } } catch {}
+    try { const fresh = await api(`/api/artist_popular?id=${encodeURIComponent(sArtist.id)}&name=${encodeURIComponent(sArtist.name)}${sArtist.dz_id ? "&dz=" + sArtist.dz_id : ""}`); if (fresh.popular) { sArtist.popular = fresh.popular; renderPopular(); } } catch {}
     if (pending) watchPopular();
   }, 4000);
 }
@@ -3644,13 +3694,14 @@ async function openSAlbum(id) {
   $("alImg").src = BLANK; $("alName").textContent = ""; $("alArtist").textContent = ""; $("alInfo").textContent = ""; $("alLabel").textContent = "";
   $("alTracks").innerHTML = '<div class="empty">Loading…</div>';
   if (!lib) { api("/api/library").then(r => lib = r).catch(() => {}); }
-  try { sAlbum = await api("/api/album?id=" + encodeURIComponent(id)); } catch (e) { $("alTracks").innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  const ai = ALBUM_INFO[id] || {};
+  try { sAlbum = await api(`/api/album?id=${encodeURIComponent(id)}&name=${encodeURIComponent(ai.name || "")}&artist=${encodeURIComponent(ai.artist || "")}`); } catch (e) { $("alTracks").innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
   const a = sAlbum, saved = a.tracks.filter(t => t.saved).length;
   const mins = Math.round(a.tracks.reduce((n, t) => n + t.duration, 0) / 60);
   $("alImg").src = a.image_large || a.image || BLANK;
   $("alName").textContent = a.name;
   $("alArtist").textContent = a.artist;
-  $("alArtist").onclick = () => a.artist_id && sOpen("artist", a.artist_id);
+  $("alArtist").onclick = () => { if (!a.artist_id) return; ARTIST_NAMES[a.artist_id] = (a.artist || "").split(", ")[0]; sOpen("artist", a.artist_id); };
   $("alInfo").textContent = `${albumSub(a)} · ${a.tracks.length} songs, ${mins} min${saved ? ` · ${saved} downloaded` : ""}`;
   $("alLabel").textContent = [a.date, a.label].filter(Boolean).join(" · ");
   const left = a.tracks.length - saved;
@@ -3710,21 +3761,45 @@ function jobLine(j) {
   if (j.phase === "stopped") return `Stopped · ${done}/${j.total}`;
   return j.dry_run ? `Test search done · ${j.ok} of ${j.total - j.skipped} found` : `Done · ${j.ok} new${j.failed ? ` · ${j.failed} not found` : ""}`;
 }
+let BN_OPEN = false;
 function renderBanners() {
   const err = clientError();
   for (const el of document.querySelectorAll(".cerr")) { el.textContent = err; el.classList.toggle("hidden", !err); }
-  const html = jobs().map(j => {
+  const list = jobs(), ids = list.map(j => j.id).join("\n");
+  if (list.length < 2) BN_OPEN = false;
+  const card = (j, i) => {
     const pct = j.total ? 100 * (j.ok + j.skipped + j.failed) / j.total : 0;
-    return `<div class="banner" data-id="${esc(j.id)}"><img src="${esc(jobImg(j))}" alt="">
+    return `<div class="banner" data-id="${esc(j.id)}" style="z-index:${list.length - i}"><img src="${esc(jobImg(j))}" alt="">
       <div class="t"><b>${esc(j.name)}</b><span class="muted small">${esc(jobLine(j))}</span>
       <div class="mini-bar"><i style="width:${pct}%"></i></div></div>
       ${isActive(j) ? "" : `<button class="x" data-dismiss="${esc(j.id)}" aria-label="Dismiss">×</button>`}</div>`;
-  }).join("");
-  for (const el of document.querySelectorAll(".banners")) el.innerHTML = html;
+  };
+  for (const el of document.querySelectorAll(".banners")) {
+    el.classList.toggle("stack", list.length > 1 && !BN_OPEN);
+    el.classList.toggle("open", list.length > 1 && BN_OPEN);
+    if (el.dataset.ids === ids) {   // same downloads: just their progress changes (nothing redrawn, so it never interrupts the stack opening)
+      list.forEach((j, i) => {
+        const b = el.children[i]; if (!b || !b.classList.contains("banner")) return;
+        const pct = j.total ? 100 * (j.ok + j.skipped + j.failed) / j.total : 0;
+        b.querySelector(".t span").textContent = jobLine(j);
+        b.querySelector(".mini-bar i").style.width = pct + "%";
+        const img = b.querySelector("img"), src = jobImg(j); if (img.getAttribute("src") !== src) img.setAttribute("src", src);
+        const hasX = !!b.querySelector(".x");
+        if (hasX === isActive(j)) b.outerHTML = card(j, i);
+      });
+    } else {
+      el.innerHTML = list.map(card).join("") + `<button class="bn-less" type="button" data-less>Show less</button>`;
+      el.dataset.ids = ids;
+    }
+    const first = el.querySelector(".banner"); if (first && first.offsetHeight) el.style.setProperty("--bh", first.offsetHeight + "px");
+  }
 }
 for (const el of document.querySelectorAll(".banners")) el.addEventListener("click", async e => {
   const x = e.target.closest("[data-dismiss]");
   if (x) { e.stopPropagation(); await api("/api/dismiss", {id: x.dataset.dismiss}); state = await api("/api/state"); renderBanners(); return; }
+  if (e.target.closest("[data-less]")) { BN_OPEN = false; renderBanners(); return; }
+  const stacked = e.currentTarget.classList.contains("stack");
+  if (stacked) { BN_OPEN = true; renderBanners(); return; }   // a tap on the stack opens it out
   const b = e.target.closest(".banner"); if (!b) return;
   curJob = b.dataset.id; show("job");
 });
@@ -4442,9 +4517,9 @@ async function openArtist(name, opts = {}) {
         const r = await api("/api/search?q=" + encodeURIComponent(name));
         const hit = (r.artists || []).find(x => x.name.toLowerCase() === k) || (r.artists || [])[0];
         if (hit) id = hit.id;
-      } catch {}
+      } catch { id = "dzq:" + name; }   // Spotify busy: their page from Deezer
     }
-    if (id) { sOpen("artist", id); return; }
+    if (id) { ARTIST_NAMES[id] = name; sOpen("artist", id); return; }
   }
   curArtist = name;
   if (!lib) { try { lib = await api("/api/library"); } catch {} }
@@ -4706,10 +4781,15 @@ function songActions(s, inPlaylist, opts = {}) {
     ["playnext", "Play next", () => queueSong(s.file, true)],
     ["queue", "Add to queue", () => queueSong(s.file, false)],
     ["plus", "Add to playlist", () => addToPlaylist(s)],
-    ["list", "In playlists & album…", () => songWhere(s, opts)],
+    ["list", "View inclusions", () => songWhere(s, opts)],
     ["star", FAV.has(s.file) ? "Remove from Favourites" : "Add to Favourites", () => toggleFav(s.file)],
     ["user", "Go to artist", () => setTimeout(() => goToArtist(s), 250)],
   ];
+  // "Go to album": the album it's from in your library (not shown when you're already on that album's page)
+  const own = (lib && lib.songs.find(x => x.file === s.file)) || s;
+  const alb = own.album ? albumList().find(a => a.songs.some(x => x.file === own.file)) : null;
+  const onIt = alb && view === "lalbum" && curAlbum && curAlbum.key === alb.key && !opts.player;
+  if (alb && !onIt) items.push(["disc", "Go to album", () => setTimeout(() => { closeFull(); openLocalAlbum(alb); }, 250)]);
   if (opts.player && document.body.classList.contains("player-min")) items.push(["list", "Show player bar", () => { setPlayerMin(false); closeFull(); }]);
   if (opts.player) items.unshift(["moon", sleep.end || sleep.eos ? `Sleep timer · ${$("fpSleep").textContent.replace(/^Sleep:? ?(in )?/, "")}` : "Sleep timer", () => setTimeout(openSleepMenu, 250)]);
   if (inPlaylist) items.push(["minus", `Remove from “${inPlaylist}”`, async () => {
@@ -4790,7 +4870,7 @@ function redownload(s) {
       redoSend(s, key);
     });
 }
-// the song menu's "In playlists & album": its album (if you have it) and every playlist it's in; tap one to open it
+// the song menu's "View inclusions": its album (if you have it) and every playlist it's in; tap one to open it
 async function songWhere(s, opts = {}) {
   const ask = api("/api/song_playlists?f=" + encodeURIComponent(s.file)).catch(() => null);
   if (!lib) try { lib = await api("/api/library"); } catch {}
@@ -7238,14 +7318,14 @@ $("offlineOn").onchange = async () => {
   try { await api("/api/offline", {on}); state = await api("/api/state"); toast(on ? "Offline mode on: no downloads until you turn it off" : "Offline mode off: downloads carry on"); }
   catch (e) { $("offlineOn").checked = !on; document.body.classList.toggle("offline-mode", !on); toast(e.message); }
 };
-window.androidBack = () => {
-  if (askDone) { $("askNo").click(); return true; }   // the back gesture cancels a Rover pop-up
+window.androidBack = () => {   // the back gesture closes whatever is on top first
+  if (askDone) { $("askNo").click(); return true; }   // a Rover pop-up
+  if ($("ddMenu").classList.contains("on")) { $("ddScrim").click(); return true; }
+  if (document.querySelector(".sheet.on")) { closeSheets(); return true; }   // a menu, even one opened over the full-screen player
   if ($("fpLy").classList.contains("on")) { closeLyrics(); return true; }
   if ($("fpQ").classList.contains("on")) { $("fpQ").classList.remove("on"); return true; }
   if ($("fp").classList.contains("det")) { setDetails(false); return true; }
   if ($("fp").classList.contains("on")) { closeFull(); return true; }
-  if ($("ddMenu").classList.contains("on")) { $("ddScrim").click(); return true; }
-  if (document.querySelector(".sheet.on")) { closeSheets(); return true; }
   if (!$("backBtn").classList.contains("hidden")) { $("backBtn").click(); return true; }
   if (view && TABS.includes(view) && view !== "library") { show("library"); return true; }
   return false;

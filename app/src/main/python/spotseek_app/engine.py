@@ -917,7 +917,7 @@ async def flex_download(client, track, cfg, dest_dir, dry_run, rep, stop, order,
     return None, "not found, even with a flexible search", [], None
 
 
-async def download_song(client, track, cfg, dest_dir, dry_run, rep, stop, preset=None, got=None):
+async def download_song(client, track, cfg, dest_dir, dry_run, rep, stop, preset=None, got=None, preset_note=None):
     """Returns (saved path or None, error or None, sources found). got["c"]: the file that was saved."""
     tried = set()
     order = preset or await find_sources(client, track, cfg, rep, stop)
@@ -927,10 +927,12 @@ async def download_song(client, track, cfg, dest_dir, dry_run, rep, stop, preset
         rep("picked", desc=order[0].describe())
         return None, None, order
     if preset:
-        rep("status", msg="using the sources from your test search")
+        rep("status", msg=preset_note or "using the sources from your test search")
     path = await try_sources(client, track, cfg, order, dest_dir, rep, stop, tried, got)
     if not path and preset:   # those people went offline: look again
-        rep("status", msg="sources from the test search didn't work, searching again")
+        rep("status", msg="that didn't work, searching again" if preset_note else "sources from the test search didn't work, searching again")
+        if preset_note:
+            tried.clear()   # the album's person can still be picked again (their other copy, or after their queue)
         order = await find_sources(client, track, cfg, rep, stop)
         path = await try_sources(client, track, cfg, order, dest_dir, rep, stop, tried, got)
     if path:
@@ -1708,7 +1710,7 @@ class Engine:
 
     async def _load_inner(self, pid):
         try:
-            sp = None if pid.startswith(("dz:", "track:dz")) else self.get_spotify()   # Deezer playlists and songs need no Spotify
+            sp = None if pid.startswith(("dz:", "track:dz", "album:dz")) else self.get_spotify()   # Deezer playlists, albums and songs need no Spotify
             one = (self.jobs.get(pid) or {}).get("one")
             if pid.startswith("redo:") and one:
                 def fetch():
@@ -1731,6 +1733,8 @@ class Engine:
                                           thumb=one.get("image"), artist_ids=one.get("artist_ids", []))]
             elif pid == "liked":
                 fetch = sp.liked_tracks
+            elif pid.startswith("album:dz"):   # an album from a Deezer artist page
+                fetch = lambda: ss.deezer_album(pid[6:])[1]
             elif pid.startswith("album:"):
                 fetch = lambda: sp.album_tracks(pid[6:])
             elif pid.startswith("dz:"):   # a public Deezer playlist from Search
@@ -1843,7 +1847,13 @@ class Engine:
             for pid, rt in self.rt.items():
                 if not rt.pending or rt.stop.is_set() or self.jobs.get(pid, {}).get("phase") != "running" or getattr(rt, "hold", False):
                     continue
-                i = min(rt.pending, key=lambda x: rt.order.get(x, (0, x)))
+                cand = rt.pending
+                if getattr(rt, "album_active", 0) and getattr(rt, "album_set", None):
+                    # a song is already coming from the person with the whole album: the rest of theirs wait their turn
+                    cand = [x for x in rt.pending if not (x in rt.album_set and rt.preset.get(x))]
+                    if not cand:
+                        continue
+                i = min(cand, key=lambda x: rt.order.get(x, (0, x)))
                 k = rt.order.get(i, (0, i))
                 if best is None or k < best[0]:
                     best = (k, pid, i)
@@ -1958,9 +1968,12 @@ class Engine:
         with self.lock:
             best = getattr(rt, "album_best", (0, 0, None, {}))
             if choice == "best" and best[3]:
+                rt.album_user = best[3][next(iter(best[3]))].username
+                rt.album_set = set()
                 for i, c in best[3].items():
                     if i in rt.pending:
                         rt.preset[i] = [c]
+                        rt.album_set.add(i)
                 akey = (rt.tracks[next(iter(best[3]))].album or "").lower()
                 if akey and best[2]:
                     rt.src[akey] = [best[2]]
@@ -2070,6 +2083,7 @@ class Engine:
         fut = self.loop.create_future()
         self.inflight[key] = SimpleNamespace(fut=fut, owner=job["name"])
         result = {}
+        album_counted = False
         try:
             self._set(pid, idx, state="searching", detail="connecting to Soulseek…", pct=0)
             await self._ensure_client()
@@ -2079,6 +2093,14 @@ class Engine:
             t.prefer = list(rt.src.get(akey, [])) if akey else []
             got = {}
             cfg = self._search_cfg(rt, idx)
+            from_album = idx in (getattr(rt, "album_set", None) or ()) and bool(rt.preset.get(idx))
+            if from_album:
+                with self.lock:
+                    rt.album_active = getattr(rt, "album_active", 0) + 1
+                album_counted = True
+                srch = dict(cfg["search"])
+                srch["queue_timeout"] = max(600, int(srch.get("queue_timeout", 45)))   # their queue: they're sending us the album
+                cfg = dict(cfg, search=srch)
             if rt.flex.get(idx):
                 path, err, sources, what = await flex_download(self.client, t, cfg,
                                                                os.path.dirname(t.redo["file"]) if getattr(t, "redo", None) else self._dest_dir(job), job["dry_run"],
@@ -2088,7 +2110,8 @@ class Engine:
                 path, err, sources = await download_song(self.client, t, cfg,
                                                          os.path.dirname(t.redo["file"]) if getattr(t, "redo", None) else self._dest_dir(job),
                                                          job["dry_run"], self._reporter(pid, idx), stop,
-                                                         preset=rt.preset.get(idx), got=got)
+                                                         preset=rt.preset.get(idx), got=got,
+                                                         preset_note=f"from {rt.album_user}, who has the whole album" if from_album else None)
             c = got.get("c")
             if path and c is not None and akey:
                 rt.src.setdefault(akey, [])
@@ -2128,6 +2151,10 @@ class Engine:
             raise
         finally:
             self.inflight.pop(key, None)
+            if album_counted:
+                with self.lock:
+                    rt.album_active = max(0, getattr(rt, "album_active", 1) - 1)
+                self.wake.set()   # the next song from them can start
             if not fut.done():
                 fut.set_result(result)
 
