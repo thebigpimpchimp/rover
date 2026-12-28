@@ -425,6 +425,46 @@ LYR_DIR = os.path.join(eng.DATA_DIR, "lyrics")
 LRC_TIME = re.compile(r"\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\]")
 
 
+LYR_TOL = 2   # timed lyrics are only used if they were made for a recording within 2 seconds of this song's length
+
+
+def _lrc_last(text):
+    """When the last timed line starts, in seconds (0 if none)."""
+    last = 0.0
+    for m in re.finditer(r"\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]", text or ""):
+        last = max(last, int(m[1]) * 60 + int(m[2]))
+    return last
+
+
+def _lrc_length(text):
+    """The song length an .lrc file says it was made for ([length: 3:41]), or 0."""
+    m = re.search(r"\[length:\s*(\d+):(\d{2})(?:\.\d+)?\s*\]", text or "", re.I)
+    return int(m[1]) * 60 + int(m[2]) if m else 0
+
+
+def _lrc_fits(text, dur):
+    """Do timed lyrics from a file or the song's tags belong to a recording of this length? If the file says what
+    length it was made for, that must be within 2 seconds. Otherwise the last line has to come before the song ends
+    and not long before it (a live recording runs much longer than the studio one its lyrics were timed to)."""
+    if not dur:
+        return True
+    n = _lrc_length(text)
+    if n:
+        return abs(n - dur) <= LYR_TOL
+    last = _lrc_last(text)
+    return last <= dur + LYR_TOL and dur - last <= max(45, dur * 0.25)
+
+
+def _untime(text):
+    """Timed lyrics as plain lines (for a recording they weren't timed to)."""
+    out = []
+    for line in (text or "").splitlines():
+        if re.match(r"\s*\[(ar|ti|al|by|length|offset|re|ve|au|#)\b", line, re.I):
+            continue
+        out.append(LRC_TIME.sub("", line).strip())
+    return "\n".join(out).strip()
+
+
 def _lyr_tags(path):
     try:
         import mutagen
@@ -467,8 +507,13 @@ def _lrclib(artist, title, album, dur):
             seen.add((a_.lower(), t_.lower())); names.append((a_, t_))
     plain = None
 
-    def near(h):
+    def near(h):   # close enough to be the same song (for untimed lyrics)
         return not dur or abs((h.get("duration") or 0) - dur) <= 10
+
+    def exact(h):  # timed to a recording of exactly this length
+        return not dur or abs((h.get("duration") or 0) - dur) <= LYR_TOL
+
+    other = None   # timed lyrics for a different length of the same song: shown untimed if nothing better turns up
 
     for a_, t_ in names:
         for with_album in ((True, False) if album else (False,)):
@@ -484,7 +529,10 @@ def _lrclib(artist, title, album, dur):
                     raise
                 hit = None
             if hit and hit.get("syncedLyrics"):
-                return hit
+                if exact(hit):
+                    return hit
+                other = other or hit
+                hit = dict(hit, syncedLyrics="", plainLyrics=hit.get("plainLyrics") or _untime(hit["syncedLyrics"]))
             if hit and hit.get("instrumental") and not plain:
                 plain = hit
             if hit and hit.get("plainLyrics") and (not plain or not plain.get("plainLyrics")):
@@ -497,18 +545,30 @@ def _lrclib(artist, title, album, dur):
                 found += get(base + "search?" + urllib.parse.urlencode(params)) or []
             except Exception:
                 pass
-        if any(h.get("syncedLyrics") and near(h) for h in found):
+        if any(h.get("syncedLyrics") and exact(h) for h in found):
             break
     want = ss.norm(short)
-    def ok(h):   # the same song (not a different one that happens to share words)
+    def same_name(h):   # the same song (not a different one that happens to share words)
         n = ss.norm(ss.clean_title(h.get("trackName") or h.get("name") or ""))
-        return near(h) and (n == want or want in n or n in want)
-    synced = [h for h in found if h.get("syncedLyrics") and ok(h)]
+        return n == want or want in n or n in want
+
+    def ok(h):
+        return near(h) and same_name(h)
+    synced = [h for h in found if h.get("syncedLyrics") and ok(h) and exact(h)]
     if synced:
         return min(synced, key=lambda h: abs((h.get("duration") or 0) - (dur or 0)))
     if not plain:
         texts = [h for h in found if h.get("plainLyrics") and ok(h)]
         plain = min(texts, key=lambda h: abs((h.get("duration") or 0) - (dur or 0))) if texts else None
+        if plain:
+            plain = dict(plain, syncedLyrics="")   # its timing is for a different length
+    if not plain:   # only lyrics for another length (a live recording, say): the words, untimed
+        same = [h for h in found if (h.get("syncedLyrics") or h.get("plainLyrics")) and same_name(h)] or ([other] if other else [])
+        if same:
+            h = min(same, key=lambda h: abs((h.get("duration") or 0) - (dur or 0)))
+            plain = dict(h, syncedLyrics="", plainLyrics=h.get("plainLyrics") or _untime(h.get("syncedLyrics")))
+    if plain is not None and dur and plain.get("duration") and abs(plain["duration"] - dur) > LYR_TOL:
+        plain = dict(plain, lengthDiffers=True)
     return plain
 
 
@@ -520,23 +580,34 @@ def song_lyrics(path, artist, title, album, dur, fresh=False):
         try:
             if os.path.isfile(lrc):
                 with open(lrc, encoding="utf-8", errors="ignore") as fh:
-                    return {"synced": fh.read(), "plain": "", "source": "file"}
+                    txt = fh.read()
+                if _lrc_fits(txt, dur):
+                    return {"synced": txt, "plain": "", "source": "file"}
+                return {"synced": "", "plain": _untime(txt), "source": "file", "length_differs": True}
         except OSError:
             pass
         t = _lyr_tags(path)
         if t and LRC_TIME.search(t):
-            return {"synced": t, "plain": "", "source": "tags"}
+            if _lrc_fits(t, dur):
+                return {"synced": t, "plain": "", "source": "tags"}
+            t = _untime(t); tag_mismatch = True
+        else:
+            tag_mismatch = False
         tag_plain = t
     else:
-        tag_plain = ""
+        tag_plain, tag_mismatch = "", False
     old = ss.read_json_safely(cache, None) if os.path.isfile(cache) else None
+    if old and old.get("synced") and dur and "len" not in old:
+        old = None if not engine().offline else old   # saved before lengths were checked: look again
+    if old and old.get("synced") and dur and old.get("len") and abs(old["len"] - dur) > LYR_TOL:
+        old = dict(old, synced="", plain=old.get("plain") or _untime(old["synced"]), length_differs=True)
     # timed lyrics are kept for good; untimed or missing ones are looked for again after 3 days
     if old and not fresh and (old.get("synced") or time.time() - old.get("at", 0) < 3 * 86400):
         if not old.get("synced") and tag_plain and not old.get("plain"):
             old = dict(old, plain=tag_plain, source="tags")
         return old
     if not (artist and title) or engine().offline:   # offline mode: only lyrics already on the phone
-        return old or {"synced": "", "plain": tag_plain, "source": "tags" if tag_plain else ""}
+        return old or {"synced": "", "plain": tag_plain, "source": "tags" if tag_plain else "", "length_differs": tag_mismatch}
     try:
         hit = _lrclib(artist, title, album, dur)
     except Exception:
@@ -548,7 +619,8 @@ def song_lyrics(path, artist, title, album, dur, fresh=False):
     if not hit and tag_plain:
         hit = {"plainLyrics": tag_plain}
     out = {"synced": (hit or {}).get("syncedLyrics") or "", "plain": (hit or {}).get("plainLyrics") or "",
-           "instrumental": bool((hit or {}).get("instrumental")), "source": "lrclib" if hit else "", "at": time.time()}
+           "instrumental": bool((hit or {}).get("instrumental")), "source": "lrclib" if hit else "", "at": time.time(),
+           "len": (hit or {}).get("duration") or 0, "length_differs": bool((hit or {}).get("lengthDiffers")) or (tag_mismatch and not (hit or {}).get("syncedLyrics"))}
     os.makedirs(LYR_DIR, exist_ok=True)
     ss.write_json_atomically(cache, out)
     return out
@@ -973,6 +1045,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"name": q.get("name", ""), "files": engine().playlist_songs(q.get("name", ""))})
             if path == "/api/albums":
                 return self.send_json(spotify().search_albums(q.get("q", "")) if q.get("q", "").strip() else [])
+            if path == "/api/lyrics_dl":
+                return self.send_json({"on": lyrics_dl_on()})
             if path == "/api/lyrics":
                 try:
                     return self.send_json(song_lyrics(library_file(q.get("f")), q.get("artist", ""), q.get("title", ""),
@@ -1227,6 +1301,10 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/schedule_now":
                 engine().ignore_schedule()   # download now; the schedule applies again once the queue is empty
                 return self.send_json({"ok": True})
+            if path == "/api/lyrics_dl":   # Settings › Download lyrics with songs where possible
+                os.makedirs(eng.DATA_DIR, exist_ok=True)
+                ss.write_json_atomically(os.path.join(eng.DATA_DIR, "lyrics_dl.json"), {"on": bool(data.get("on"))})
+                return self.send_json({"ok": True, "on": lyrics_dl_on()})
             if path == "/api/offline":   # Settings › Offline mode
                 engine().set_offline(bool(data.get("on")))
                 return self.send_json({"ok": True, "on": engine().offline})
@@ -1325,6 +1403,84 @@ def port_in_use():
         return s.connect_ex((HOST, PORT)) == 0
 
 
+def lyrics_dl_on():
+    """Settings › Download lyrics with songs where possible (on unless switched off)."""
+    try:
+        return ss.read_json_safely(os.path.join(eng.DATA_DIR, "lyrics_dl.json"), {}).get("on", True)
+    except Exception:
+        return True
+
+
+def save_lyrics_for(path):
+    """Fetch a downloaded song's lyrics and keep them on the phone: timed ones as an .lrc file beside the song
+    (marked with the length they were timed to, so a swapped-in live version won't use them), the rest in Rover's
+    lyrics store. Either way they're there offline."""
+    lrc = os.path.splitext(path)[0] + ".lrc"
+    if os.path.exists(lrc):
+        return True
+    try:
+        import mutagen
+        f = mutagen.File(path); dur = f.info.length
+        tags = getattr(f, "tags", None) or {}
+    except Exception:
+        return False
+    stem = os.path.splitext(os.path.basename(path))[0]
+    def tag(*keys):
+        for k in keys:
+            try:
+                v = tags.get(k)
+                v = v[0] if isinstance(v, (list, tuple)) else getattr(v, "text", v)
+                v = v[0] if isinstance(v, (list, tuple)) else v
+                if v:
+                    return str(v)
+            except Exception:
+                pass
+        return ""
+    artist = tag("artist", "ARTIST", "TPE1", "\xa9ART") or (stem.split(" - ", 1)[0] if " - " in stem else "")
+    title = tag("title", "TITLE", "TIT2", "\xa9nam") or (stem.split(" - ", 1)[1] if " - " in stem else stem)
+    album = tag("album", "ALBUM", "TALB", "\xa9alb")
+    r = song_lyrics(path, artist, title, album, dur)
+    if r.get("synced") and r.get("source") == "lrclib":
+        m, sec = divmod(int(round(r.get("len") or dur)), 60)
+        try:
+            with open(lrc, "w", encoding="utf-8") as fh:
+                fh.write(f"[ar:{artist}]\n[ti:{title}]\n[length: {m}:{sec:02d}]\n" + r["synced"].strip() + "\n")
+        except OSError:
+            pass
+    return True
+
+
+def lyrics_keeper():
+    """In the background, while online and the setting is on: save lyrics for every downloaded song that has none
+    saved yet, a few at a time, so new downloads get theirs shortly after they arrive."""
+    time.sleep(40)
+    while True:
+        try:
+            e = engine()
+            if lyrics_dl_on() and not e.offline:
+                with e.lock:
+                    paths = [v.get("path") for v in e.library.songs.values() if v.get("path")]
+                tried = ss.read_json_safely(os.path.join(eng.DATA_DIR, "lyrics_tried.json"), {})
+                done = 0
+                for pth in paths:
+                    if done >= 40:
+                        break
+                    if not os.path.isfile(pth) or os.path.exists(os.path.splitext(pth)[0] + ".lrc"):
+                        continue
+                    if tried.get(pth, 0) > time.time() - 3 * 86400:
+                        continue   # looked recently (none timed, or saved in the lyrics store)
+                    try:
+                        save_lyrics_for(pth)
+                    except Exception:
+                        break      # offline: try again next round
+                    tried[pth] = time.time(); done += 1
+                    time.sleep(1)
+                ss.write_json_atomically(os.path.join(eng.DATA_DIR, "lyrics_tried.json"), tried)
+        except Exception:
+            pass
+        time.sleep(5 * 60)
+
+
 def offline_keeper():
     """In the background, while online: save a picture of every artist you have a song by, and the
     release date of every album you have a song from, so both still show when you're offline.
@@ -1394,6 +1550,7 @@ def main():
     if is_configured(cfg()):
         engine()  # resumes any playlists that were still downloading
     threading.Thread(target=offline_keeper, daemon=True).start()
+    threading.Thread(target=lyrics_keeper, daemon=True).start()
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     server.daemon_threads = True
     print(f"spotseek is running at {APP_URL}")

@@ -722,6 +722,9 @@
   .player .prog.drag .tip { opacity: 1; }
   .player .prog.drag i { transition: none; }
   .player.scrubbing { overflow: visible !important; }
+  /* the line stays inside the rounded ends of the bar, also while you scrub (when the dot is allowed past the edge) */
+  body.notabs .player .prog { left: 24px; right: 24px; }
+  .player.scrubbing .prog > i { max-width: 100%; }
   #v-lalbum .pv-bar { margin-bottom: 16px; }   /* album page: room under Play (was 10 px, now 60% more) */   /* let the dot sit on top of the menu, not get cut off by the bar's edge */
   /* collapsed: the player folds into the middle of the tab bar as its cover, with a progress ring */
   nav.tabs .dock-art { display: none; flex: none; align-self: center; width: 54px; height: 54px; margin: 0 4px; border-radius: 50%; padding: 3px; position: relative;
@@ -1248,6 +1251,13 @@
   .fp-ly-list p { margin: 0; padding: 9px 0; font-size: calc(26px * var(--ts, 1)); font-weight: max(300, calc(700 - var(--wd, 0))); line-height: 1.22; color: rgba(255, 255, 255, .4); transition: color .3s, transform .3s; transform-origin: left center; cursor: pointer; }
   .fp-ly-list p.past { color: rgba(255, 255, 255, .22); }
   .fp-ly-list p.cur { color: var(--accent2); text-shadow: 0 0 24px color-mix(in srgb, var(--accent) 50%, transparent); transform: scale(1.04); }
+  .fp-ly-mode { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 2px 18px 6px; flex: none; }
+  .fp-ly-mode.hidden { display: none; }
+  .ly-pill { border: 1px solid rgba(255, 255, 255, .28); background: rgba(255, 255, 255, .1); color: #fff; border-radius: 999px; padding: 6px 14px; font: inherit; font-size: calc(13px * var(--ts, 1)); cursor: pointer; }
+  .ly-pill.hidden { display: none; }
+  #fpLyNote { margin: 0; text-align: center; font-size: calc(12.5px * var(--ts, 1)); line-height: 1.4; color: rgba(255, 255, 255, .72); max-width: 330px; }
+  #fpLyNote:empty { display: none; }
+  body:not(.lyr-on) .lyr-sub { display: none; }
   .fp-ly-list.plain p { font-size: calc(20px * var(--ts, 1)); color: rgba(255, 255, 255, .85); cursor: default; padding: 5px 0; }
   .fp-ly-list .none { text-align: center; color: var(--dim); font-size: calc(16px * var(--ts, 1)); font-weight: 400; margin-top: 30%; }
   .fp-ly-bar { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 22px; background: color-mix(in srgb, var(--card) 80%, transparent); backdrop-filter: blur(12px); }
@@ -1666,6 +1676,14 @@
         <div class="lbl">Synced lyrics<small>Shows the words in time with the song in the full-screen player. Tap them to read them full screen. Lyrics come from the song file or LRCLIB, a free lyrics library, and are saved on your phone.</small></div>
         <label class="switch"><input type="checkbox" id="lyricsOn"><span></span></label>
       </div>
+      <div class="row lyr-sub">
+        <div class="lbl">Time lyrics to the music<small>Off: lyrics still show in the same lyrics window, just without following along. This is in case a song's length is different from the standard version, like live music. You can also switch timing off for one song in its lyrics window.</small></div>
+        <label class="switch"><input type="checkbox" id="lyrTimeOn"><span></span></label>
+      </div>
+      <div class="row lyr-sub">
+        <div class="lbl">Download lyrics with songs where possible<small>Downloads each song's lyrics from LRCLIB, a free, open lyrics library that lets apps download from it, and keeps them on your phone so they're there offline too. Timed lyrics are saved as an .lrc file next to the song, which other music players can also use.</small></div>
+        <label class="switch"><input type="checkbox" id="lyrDlOn"><span></span></label>
+      </div>
       <div class="row">
         <div class="lbl">Scroll long titles<small>When a song's name is too long to fit in the full-screen player, it slowly scrolls so you can read all of it. Off: long names are cut short with “…”.</small></div>
         <label class="switch"><input type="checkbox" id="titleScrollOn"><span></span></label>
@@ -1959,6 +1977,7 @@
   <div class="fp-ly" id="fpLy">
     <div class="fp-ly-bg" id="fpLyBg"></div>
     <div class="fp-ly-top"><button id="fpLyClose" aria-label="Close lyrics"><svg class="i"><use href="#i-chev"/></svg></button><div class="mid"><small>Lyrics</small><b id="fpLyName"></b></div><span></span></div>
+    <div class="fp-ly-mode" id="fpLyMode"><button type="button" class="ly-pill" id="fpLyTime"></button><p id="fpLyNote"></p></div>
     <div class="fp-ly-list" id="fpLyList"></div>
     <div class="fp-ly-bar"><img id="fpLyArt" alt=""><div class="t"><div class="ln"><i id="fpLyProg"></i></div><div class="tm"><span id="fpLyCur">0:00</span><span id="fpLyDur">0:00</span></div></div><button id="fpLyPlay" class="big" aria-label="Play or pause"><svg><use href="#i-pause"/></svg></button></div>
   </div>
@@ -2172,6 +2191,8 @@ const SET_KW = {
   fTagNum: "badge label bitrate sample rate tag number kbps khz bit depth",
   showBadges: "badge label tag quality format flac mp3 library",
   lyricsOn: "words karaoke text sing lyric lrc lrclib",
+  lyrTimeOn: "lyrics timed timing sync synced untimed live version length out of time karaoke",
+  lyrDlOn: "lyrics save download with songs where possible offline lrc file keep lrclib",
   titleScrollOn: "marquee carousel scroll name long title moving text",
   fGapless: "gap silence seamless transition between songs mix live album",
   fLevel: "volume loudness normalise normalize replaygain level loud quiet",
@@ -2434,6 +2455,12 @@ function applyLook() {
   if (document.getElementById("statsOn")) { $("statsOn").checked = stOn; $("statsOn").onchange = () => { try { localStorage.setItem("statsOn", $("statsOn").checked ? "1" : "0"); } catch {} applyLook(); }; }
   if (document.getElementById("titleScrollOn")) { $("titleScrollOn").checked = titleScroll(); $("titleScrollOn").onchange = () => { try { localStorage.setItem("titleScroll", $("titleScrollOn").checked ? "1" : "0"); } catch {} fitTitle(); fitFrom(); }; }
   if (typeof fitTitle === "function" && document.getElementById("fpTitle")._name) setTimeout(fitTitle);
+  if (document.getElementById("lyrTimeOn")) { $("lyrTimeOn").checked = lyrTimed(); $("lyrTimeOn").onchange = () => { try { localStorage.setItem("lyrTime", $("lyrTimeOn").checked ? "1" : "0"); } catch {} if (LY.file) lyrApply(); }; }
+  if (document.getElementById("lyrDlOn") && !$("lyrDlOn")._w) {
+    $("lyrDlOn")._w = 1; $("lyrDlOn").checked = true;
+    api("/api/lyrics_dl").then(r => { $("lyrDlOn").checked = !!r.on; }).catch(() => {});
+    $("lyrDlOn").onchange = () => api("/api/lyrics_dl", {on: $("lyrDlOn").checked}).catch(() => toast("Couldn't save that"));
+  }
   if (document.getElementById("lyricsOn")) { $("lyricsOn").checked = lyr; $("lyricsOn").onchange = () => { try { localStorage.setItem("lyrics", $("lyricsOn").checked ? "1" : "0"); } catch {} applyLook(); }; }
   if (lyr && !wasLyr && typeof player !== "undefined" && player.file) setTimeout(() => loadLyrics(player.file));
   for (const [k] of FPV) document.body.classList.toggle("fpv-" + k, fpv === k);
@@ -5149,25 +5176,33 @@ $("nowBtn").onclick = () => setPlayerMin(false);
   dock.onclick = e => e.preventDefault();
 })();
 $("pNext").onclick = e => { e.stopPropagation(); playerNext(); };
-// the line under the player bar: tap to jump, or drag along it to scrub (a dot and the time show where you'll land)
+// the line under the player bar: drag along it to scrub (a dot and the time show where you'll land).
+// A tap never jumps through the song: it opens the full player like a tap anywhere else on the bar.
 (() => {
-  const el = $("pProg"), fill = el.firstElementChild; let drag = null;
+  const el = $("pProg"), fill = el.firstElementChild; let down = null, drag = false;
   const at = e => { const r = el.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
   const show = f => { const pct = (f * 100).toFixed(2) + "%"; el.style.setProperty("--x", pct); fill.style.width = pct; $("pTip").textContent = fmtTime(f * (audio.duration || 0)); };
-  el.addEventListener("pointerdown", e => {
-    if (!audio.duration) return;
-    e.stopPropagation(); e.preventDefault();
-    el.setPointerCapture(e.pointerId); drag = {x: e.clientX};
-    el.classList.add("drag"); $("player").classList.add("scrubbing"); show(at(e));
+  el.addEventListener("pointerdown", e => { e.stopPropagation(); down = {x: e.clientX, y: e.clientY, id: e.pointerId}; drag = false; });
+  el.addEventListener("pointermove", e => {
+    if (!down || e.pointerId !== down.id) return;
+    e.stopPropagation();
+    if (!drag) {
+      if (Math.abs(e.clientX - down.x) < 10 || Math.abs(e.clientX - down.x) < Math.abs(e.clientY - down.y) || !audio.duration) return;
+      drag = true; try { el.setPointerCapture(e.pointerId); } catch {}
+      el.classList.add("drag"); $("player").classList.add("scrubbing");
+    }
+    show(at(e));
   });
-  el.addEventListener("pointermove", e => { if (drag) { e.stopPropagation(); show(at(e)); } });
   const end = e => {
-    if (!drag) return; drag = null;
-    if (e.type === "pointerup" && audio.duration) audio.currentTime = audio.duration * at(e);
-    setTimeout(() => { el.classList.remove("drag"); $("player").classList.remove("scrubbing"); }, 120);
+    if (!down) return;
+    const was = drag; down = null; drag = false;
+    if (was) {
+      if (e.type === "pointerup" && audio.duration) audio.currentTime = audio.duration * at(e);
+      setTimeout(() => { el.classList.remove("drag"); $("player").classList.remove("scrubbing"); }, 120);
+    } else if (e.type === "pointerup") openFull();   // just a tap
   };
   el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
-  el.addEventListener("click", e => e.stopPropagation());   // never opens the full player
+  el.addEventListener("click", e => e.stopPropagation());
 })();
 
 /* full-screen player */
@@ -6151,14 +6186,24 @@ async function loadLyrics(file) {
   try { r = await api(`/api/lyrics?f=${encodeURIComponent(file)}&artist=${encodeURIComponent(s.artist || "")}&title=${encodeURIComponent(s.title || "")}&album=${encodeURIComponent(s.album || "")}&dur=${Math.round(dur)}`); }
   catch { r = {error: "offline"}; }
   if (LY.file !== file) return;
-  const lines = parseLrc(r.synced);
-  LY.lines = lines; LY.plain = lines.length ? "" : (r.plain || r.synced || "");
+  LY.r = r; lyrApply();
+}
+// timed or not: off in Settings, off for this song in its lyrics window, or the lyrics were timed to a recording
+// of a different length (a live version, say). Then the words still show in the same window, untimed.
+const lyrTimed = () => { try { return localStorage.getItem("lyrTime") !== "0"; } catch { return true; } };
+function lyrSongOff(file) { try { return !!JSON.parse(localStorage.getItem("lyrUntimed") || "{}")[file]; } catch { return false; } }
+function lyrApply() {
+  const r = LY.r || {}, all = parseLrc(r.synced), off = !lyrTimed() || lyrSongOff(LY.file);
+  const untime = t => (t || "").split(/\r?\n/).filter(l => !/^\s*\[(ar|ti|al|by|length|offset|re|ve|au|#)\b/i.test(l)).map(l => l.replace(/\[[^\]]*\]/g, "").trim()).join("\n").trim();
+  const lines = off ? [] : all;
+  LY.canTime = all.length > 0; LY.differs = !!r.length_differs; LY.off = off && all.length > 0;
+  LY.lines = lines; LY.plain = lines.length ? "" : (r.plain || untime(r.synced) || "");
   LY.state = r.error ? "error" : lines.length ? "synced" : r.instrumental ? "instrumental" : LY.plain ? "plain" : "none";
   LY.idx = -2; lyrTick(audio.currentTime || 0, audio.duration || 0); lyrRenderFull();
 }
 function lyrTick(c) {
   if (!lyricsOn() || !LY.file || LY.file !== player.file) return;
-  const msg = {loading: "Finding lyrics…", none: "No synced lyrics for this song", plain: "These lyrics aren't timed. Tap to read them", instrumental: "Instrumental", error: "Couldn't get lyrics right now"}[LY.state];
+  const msg = {loading: "Finding lyrics…", none: "No synced lyrics for this song", plain: LY.off ? "Timing is off. Tap to read the lyrics" : LY.differs ? "Lyrics aren't timed to this version. Tap to read them" : "These lyrics aren't timed. Tap to read them", instrumental: "Instrumental", error: "Couldn't get lyrics right now"}[LY.state];
   if (LY.state !== "synced") { if (LY.idx !== -3) { LY.idx = -3; lyrSet(msg, "", true); } return; }
   let i = -1; const L = LY.lines;
   for (let k = 0; k < L.length; k++) { if (L[k].t <= c + .15) i = k; else break; }
@@ -6174,6 +6219,13 @@ function lyrTick(c) {
 }
 function lyrRenderFull() {
   const list = $("fpLyList"); if (!list) return;
+  // the timing switch (only when timed lyrics that fit this song exist) and a note on why they're untimed
+  $("fpLyTime").classList.toggle("hidden", !LY.canTime);
+  $("fpLyTime").textContent = LY.off ? "Timing off · tap to follow along" : "Timed · tap to turn off";
+  $("fpLyNote").textContent = LY.state !== "plain" ? "" : LY.differs
+    ? "Shown without timing because this recording's length is different from the standard version (for example, live music)."
+    : LY.off ? "Timing is off, in case this song's length is different from the standard version (for example, live music)." : "";
+  $("fpLyMode").classList.toggle("hidden", !LY.canTime && !$("fpLyNote").textContent);
   list.classList.toggle("plain", LY.state === "plain");
   if (LY.state === "synced") list.innerHTML = LY.lines.map(l => `<p data-t="${l.t}">${esc(l.text || "♪")}</p>`).join("");
   else if (LY.state === "plain") list.innerHTML = LY.plain.split(/\r?\n/).map(l => `<p>${esc(l) || "&nbsp;"}</p>`).join("");
@@ -6203,6 +6255,15 @@ function lyrBar() {
 }
 $("fpLyr").onclick = () => openLyrics();
 $("fpLyClose").onclick = () => closeLyrics();
+$("fpLyTime").onclick = () => {   // timing on/off for this song only
+  if (!LY.file) return;
+  let m = {}; try { m = JSON.parse(localStorage.getItem("lyrUntimed") || "{}"); } catch {}
+  const nowOff = !(LY.off);
+  if (nowOff && lyrTimed()) m[LY.file] = 1; else delete m[LY.file];
+  if (!nowOff && !lyrTimed()) { toast("Timing is off for all songs in Settings › Player"); }
+  try { localStorage.setItem("lyrUntimed", JSON.stringify(m)); } catch {}
+  lyrApply();
+};
 $("fpLyPlay").onclick = () => { $("fpPlay").click(); setTimeout(lyrBar, 60); };
 $("fpLyList").addEventListener("touchstart", () => { $("fpLyList")._touch = Date.now(); }, {passive: true});
 $("fpLyList").addEventListener("wheel", () => { $("fpLyList")._touch = Date.now(); }, {passive: true});
