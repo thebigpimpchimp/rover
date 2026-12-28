@@ -6,6 +6,7 @@ Runs inside the Rover Android app: a small server that only the phone itself
 can reach (127.0.0.1), which the app's screen talks to.
 """
 
+import base64
 import hashlib
 import json
 import mimetypes
@@ -626,6 +627,62 @@ def song_lyrics(path, artist, title, album, dur, fresh=False):
     return out
 
 
+def playlist_suggestions(name, seed=0):
+    """Up to 12 songs for a playlist: the artists it has most of, the artists Deezer says are like them, and their
+    popular songs, leaving out anything you already have. seed picks a different mix (the refresh button)."""
+    import random
+    e = engine()
+    files = e.playlist_songs(name) if name else []
+    with e.lock:
+        songs = list(e.library.songs.values())
+    have = set()
+    for v in songs:
+        stem = os.path.splitext(os.path.basename(v.get("path") or ""))[0]
+        if " - " in stem:
+            a_, t_ = stem.split(" - ", 1); have.add((ss.norm(a_), ss.norm(ss.clean_title(t_))))
+    counts = {}
+    for f in files:
+        stem = os.path.splitext(os.path.basename(f))[0]
+        if " - " in stem:
+            a_ = stem.split(" - ", 1)[0].split(",")[0].strip()
+            counts[a_] = counts.get(a_, 0) + 1
+    if not counts:
+        return []
+    rnd = random.Random(f"{name}|{seed}")
+    top = sorted(counts, key=lambda a: -counts[a])[:6]
+    rnd.shuffle(top)
+    out, seen_art, seen = [], {ss.norm(a) for a in counts}, set()
+    for a in top[:4]:
+        try:
+            hit = next(iter(dz_get("/search/artist?" + urllib.parse.urlencode({"q": a, "limit": 1})).get("data") or []), None)
+            if not hit:
+                continue
+            rel = (dz_get(f"/artist/{hit['id']}/related?limit=12").get("data") or [])
+            rnd.shuffle(rel)
+            for r in rel[:4]:
+                if ss.norm(r.get("name") or "") in seen_art:
+                    continue
+                seen_art.add(ss.norm(r.get("name") or ""))
+                tops = dz_get(f"/artist/{r['id']}/top?limit=5").get("data") or []
+                for t in tops[:3]:
+                    key = (ss.norm((t.get("artist") or {}).get("name") or ""), ss.norm(ss.clean_title(t.get("title") or "")))
+                    if key in have or key in seen:
+                        continue
+                    seen.add(key)
+                    al = t.get("album") or {}
+                    out.append({"id": f"dz{t.get('id')}", "title": t.get("title_short") or t.get("title") or "",
+                                "artist": (t.get("artist") or {}).get("name") or "", "album": al.get("title") or "",
+                                "duration": t.get("duration") or 0, "image": al.get("cover_medium") or "",
+                                "art": al.get("cover_xl") or al.get("cover_big") or "", "preview": t.get("preview") or ""})
+                    break   # one song per artist keeps the mix varied
+        except Exception:
+            continue
+        if len(out) >= 12:
+            break
+    rnd.shuffle(out)
+    return out[:12]
+
+
 def rank_search(query, res):
     """Put the most likely results first. Spotify no longer tells apps how popular artists and songs are, so
     this asks Deezer (fan counts for artists, a popularity rank for songs). An artist with a handful of fans
@@ -1043,10 +1100,60 @@ class Handler(BaseHTTPRequestHandler):
                                        "storage": engine().library.mode})
             if path == "/api/playlist":
                 return self.send_json({"name": q.get("name", ""), "files": engine().playlist_songs(q.get("name", ""))})
+            if path == "/api/song_playlists":   # the song menu's "In playlists & album": which playlists have this song
+                return self.send_json({"playlists": engine().playlists_with(q.get("f", ""))})
             if path == "/api/albums":
                 return self.send_json(spotify().search_albums(q.get("q", "")) if q.get("q", "").strip() else [])
             if path == "/api/lyrics_dl":
                 return self.send_json({"on": lyrics_dl_on()})
+            if path == "/api/suggest":   # songs that might suit one of your playlists (similar artists' popular songs, from Deezer)
+                return self.send_json({"songs": playlist_suggestions(q.get("name", ""), int(q.get("seed") or 0))})
+            if path == "/api/cover_search":   # Change cover: covers that might belong to this song
+                artist, title, album = q.get("artist", ""), q.get("title", ""), q.get("album", "")
+                text = q.get("q", "").strip()   # your own search (Change cover › search for more)
+                out = []
+                if text:
+                    try:
+                        out += spotify().cover_search(text)
+                    except Exception:
+                        pass
+                    try:
+                        for al in (dz_get("/search/album?" + urllib.parse.urlencode({"q": text, "limit": 9})).get("data") or []):
+                            if al.get("cover_xl"):
+                                out.append({"url": al["cover_xl"], "w": 1000, "h": 1000, "source": "Deezer", "label": al.get("title") or ""})
+                    except Exception:
+                        pass
+                    return self.send_json({"covers": out[:18], "min": int((cfg().get("art") or {}).get("min_size") or 500)})
+                try:
+                    out += spotify().cover_choices(artist, title, album)
+                except Exception:
+                    pass
+                try:
+                    seen = set()
+                    for t in (dz_get("/search?" + urllib.parse.urlencode({"q": f"{artist} {title}", "limit": 10})).get("data") or []):
+                        al = t.get("album") or {}
+                        if al.get("id") in seen or not al.get("cover_xl"):
+                            continue
+                        seen.add(al.get("id"))
+                        out.append({"url": al["cover_xl"], "w": 1000, "h": 1000, "source": "Deezer", "label": al.get("title") or ""})
+                        if len(seen) >= 3:
+                            break
+                except Exception:
+                    pass
+                return self.send_json({"covers": out[:6], "min": int((cfg().get("art") or {}).get("min_size") or 500)})
+            if path == "/api/img":   # a cover picture from Spotify or Deezer, passed through so the app can resize it
+                u = q.get("u", "")
+                host = urllib.parse.urlparse(u).hostname or ""
+                if not (u.startswith("https://") and (host.endswith("scdn.co") or host.endswith("dzcdn.net") or host.endswith("spotifycdn.com"))):
+                    return self.send_error(404)
+                data = ss.fetch(u)
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png" if data[:4] == b"\x89PNG" else "image/jpeg")
+                self.send_header("Cache-Control", "max-age=86400")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
             if path == "/api/lyrics":
                 try:
                     return self.send_json(song_lyrics(library_file(q.get("f")), q.get("artist", ""), q.get("title", ""),
@@ -1262,7 +1369,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/start":
                 ok = engine().add_playlist(data["id"], data["name"], data.get("image"),
                                            bool(data.get("dry_run")), bool(data.get("from_test")),
-                                           data.get("only") or None, one=data.get("track"))
+                                           data.get("only") or None, one=data.get("track"), add_to=data.get("add_to") or None)
                 return self.send_json({"ok": ok}, 200 if ok else 409)
             if path == "/api/redownload":   # get a song again from someone else (it was censored, wrong version...)
                 p = library_file(data.get("f"))
@@ -1315,6 +1422,16 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/auto":
                 engine().set_auto(data["id"], data.get("name", ""), data.get("image"), bool(data.get("on")))
                 return self.send_json({"ok": True, "on": bool(data.get("on"))})
+            if path == "/api/set_cover":   # Change cover: a square picture the app has already cropped and sized
+                pth = library_file(data.get("f"))
+                img = base64.b64decode((data.get("data") or "").split(",", 1)[-1] or b"")
+                if not pth or len(img) < 500 or not (img[:3] == b"\xff\xd8\xff" or img[:4] == b"\x89PNG"):
+                    return self.send_json({"error": "That picture couldn't be used."}, 400)
+                ss.embed_art(pth, img)
+                return self.send_json({"ok": True})
+            if path == "/api/album_choice":   # no one had the whole album: what you'd like to do
+                ok = engine().album_choice(data.get("id", ""), data.get("choice", ""))
+                return self.send_json({"ok": bool(ok)})
             if path == "/api/stop":
                 engine().stop_playlist(data["id"])
                 return self.send_json({"ok": True})
@@ -1348,7 +1465,6 @@ class Handler(BaseHTTPRequestHandler):
                 img = data.get("image")
                 raw = None
                 if img:
-                    import base64
                     raw = base64.b64decode(img.split(",", 1)[-1])
                     if not (raw[:2] == b"\xff\xd8" or raw[:8] == b"\x89PNG\r\n\x1a\n") or len(raw) > 10_000_000:
                         return self.send_json({"error": "that isn't a picture Rover can use"}, 400)
@@ -1508,6 +1624,38 @@ def offline_keeper():
                     if artist_picture(n, aid) is None and n.lower() not in known:
                         break      # offline: try again next round
                     time.sleep(0.4)
+                # complete albums get their official cover (the biggest Spotify has) in every song, once
+                if not os.path.exists(os.path.join(eng.DATA_DIR, "no_official_art")):
+                    albums = {}
+                    for k, v in songs:
+                        if v.get("album") and v.get("path") and os.path.isfile(v["path"]):
+                            stem = os.path.splitext(os.path.basename(v["path"]))[0]
+                            artist = (v.get("artists") or [stem.split(" - ", 1)[0] if " - " in stem else ""])[0]
+                            albums.setdefault((v["album"], artist), []).append(v)
+                    done_art = pic_index().setdefault("official_art", {})
+                    sp = spotify(c)
+                    for (album, artist), vs in list(albums.items())[:200]:
+                        tk = (album + "|" + artist).lower()
+                        total = max([int(x.get("album_total") or 0) for x in vs] + [0])
+                        if done_art.get(tk) or not total or len(vs) < total:
+                            continue   # already done, or not complete
+                        try:
+                            url = sp.album_cover(album, artist)
+                        except Exception:
+                            break      # offline or not logged in
+                        done_art[tk] = url or "-"
+                        if url:
+                            try:
+                                img = ss.fetch(url)
+                                for x in vs:
+                                    try:
+                                        ss.embed_art(x["path"], img)
+                                    except Exception:
+                                        pass
+                            except Exception:
+                                done_art.pop(tk, None)
+                        time.sleep(0.4)
+                    save_pic_index()
                 # album release dates for songs that don't have one yet
                 todo = {}
                 for k, v in songs:

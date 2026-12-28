@@ -44,7 +44,8 @@ LOSSLESS = {"flac", "wav", "alac", "aiff", "aif", "ape", "wv"}
 # being found on Soulseek; you rank them, and the bottom ones are loosened first.
 FLEX = {"artist": "Artist name", "title": "Exact title", "format": "File type", "quality": "Audio quality",
         "length": "Song length", "speed": "Download speed"}
-FLEX_DEFAULT = ["artist", "title", "format", "quality", "length", "speed"]
+FLEX_DEFAULT = ["artist", "length", "title", "format", "quality", "speed"]   # song length is one of the last things loosened
+FLEX_OLD_DEFAULT = ["artist", "title", "format", "quality", "length", "speed"]
 FLEX_DONE = {"artist": "artist", "title": "title", "format": "file type", "quality": "quality",
              "length": "length", "speed": "speed"}
 ALL_FORMATS = ["flac", "mp3", "m4a", "ogg", "opus", "wav", "aiff", "aif", "alac", "ape", "wv"]
@@ -60,9 +61,8 @@ def loosen(q, keys):
         q["missing_bitrate_ok"] = True
         q.update(min_bit_depth=1, max_bit_depth=32, min_sample_rate=8000, max_sample_rate=768000)
         q["min_kbps"] = 0
-    if "length" in keys:    # other edits and masters, and files that don't say how long they are
-        q["duration_tolerance"] = max(15, int(q["duration_tolerance"]) * 3)
-        q["missing_duration_ok"] = True
+    if "length" in keys:    # only a little: the length is the best sign a file really is the right song
+        q["duration_tolerance"] = int(q["duration_tolerance"]) + 2
     return q
 
 
@@ -163,7 +163,11 @@ def load_config():
     q.setdefault("min_sample_rate", 44100)
     q.setdefault("max_bit_depth", 24)
     q.setdefault("max_sample_rate", 96000)
-    q.setdefault("duration_tolerance", 5)
+    q.setdefault("duration_tolerance", 3)
+    if not q.get("tol3"):   # the old standard was 5 seconds; it's now 3 (a length you chose yourself is kept)
+        if int(q["duration_tolerance"]) == 5:
+            q["duration_tolerance"] = 3
+        q["tol3"] = True
     q.setdefault("allow_missing_info", False)
     a = cfg.setdefault("album_art", {})
     a.setdefault("mode", "embed_if_missing")
@@ -185,6 +189,8 @@ def load_config():
     s.setdefault("schedule_to", 7)   # never download on mobile data (the Android app reports the network)
     # flexible search: what matters most, top first. The bottom ones are loosened first.
     fo = [x for x in s.get("flex_order", []) if x in FLEX]
+    if fo == FLEX_OLD_DEFAULT:   # never changed by you: the new standard order (song length loosened near the end)
+        fo = list(FLEX_DEFAULT)
     for x in FLEX_DEFAULT:   # something new in the list goes where it sits by default, not loosened first
         if x not in fo:
             fo.insert(min(FLEX_DEFAULT.index(x), len(fo)), x)
@@ -481,6 +487,45 @@ class Spotify:
             tracks.append(self._track_card(t))
         return {"artists": artists, "albums": albums, "tracks": tracks}
 
+    def cover_choices(self, artist, title, album=""):
+        """Album covers that might belong to a song, biggest picture of each (for Change cover)."""
+        out, seen = [], set()
+        for q in ([f'track:"{title}" artist:"{artist}"', f"{title} {artist}"] + ([f'album:"{album}" artist:"{artist}"'] if album else [])):
+            kind = "album" if q.startswith("album:") else "track"
+            items = (self.get("/search?" + urllib.parse.urlencode({"q": q, "type": kind, "limit": 5})).get(kind + "s") or {}).get("items") or []
+            for it in items:
+                al = it if kind == "album" else (it or {}).get("album") or {}
+                imgs = sorted(al.get("images") or [], key=lambda i: -(i.get("width") or 0))
+                if not imgs or al.get("id") in seen:
+                    continue
+                seen.add(al.get("id"))
+                out.append({"url": imgs[0]["url"], "w": imgs[0].get("width") or 640, "h": imgs[0].get("height") or 640,
+                            "source": "Spotify", "label": al.get("name") or ""})
+            if len(out) >= 3:
+                break
+        return out[:3]
+
+    def cover_search(self, text):
+        """Change cover › search: album covers matching whatever you typed (biggest picture of each)."""
+        items = (self.get("/search?" + urllib.parse.urlencode({"q": text, "type": "album", "limit": 9})).get("albums") or {}).get("items") or []
+        out = []
+        for al in items:
+            imgs = sorted((al or {}).get("images") or [], key=lambda i: -(i.get("width") or 0))
+            if imgs:
+                out.append({"url": imgs[0]["url"], "w": imgs[0].get("width") or 640, "h": imgs[0].get("height") or 640,
+                            "source": "Spotify", "label": al.get("name") or ""})
+        return out
+
+    def album_cover(self, album, artist):
+        """The official cover of an album (the biggest Spotify has), or ""."""
+        for q in (f'album:"{album}" artist:"{artist}"', f"{album} {artist}"):
+            items = (self.get("/search?" + urllib.parse.urlencode({"q": q, "type": "album", "limit": 5})).get("albums") or {}).get("items") or []
+            hit = next((a for a in items if a and norm(clean_title(a.get("name") or "")) == norm(clean_title(album))), None)
+            if hit:
+                imgs = sorted(hit.get("images") or [], key=lambda i: -(i.get("width") or 0))
+                return imgs[0]["url"] if imgs else ""
+        return ""
+
     def album_date(self, album, artist):
         """An album's release date from Spotify search ("" if not found)."""
         for q in (f'album:"{album}" artist:"{artist}"', f"{album} {artist}"):
@@ -551,7 +596,9 @@ class Spotify:
                     album=a.get("name", ""), duration=t.get("duration_ms", 0) / 1000,
                     art_url=art, thumb=thumb, artist_ids=[x.get("id") for x in t.get("artists", [])],
                     album_total=a.get("total_tracks") or 0, explicit=bool(t.get("explicit")),
-                    album_type=a.get("album_type") or "", album_date=a.get("release_date") or ""))
+                    album_type=a.get("album_type") or "", album_date=a.get("release_date") or "",
+                    track_no=t.get("track_number") or 0, disc_no=t.get("disc_number") or 0,
+                    album_artist=", ".join(x["name"] for x in a.get("artists", []) if x.get("name"))))
             if not page.get("next"):
                 break
             page = self.get(page["next"])
@@ -696,6 +743,9 @@ class Track:
     album_type: str = ""                          # Spotify: album, single (singles and EPs) or compilation
     album_date: str = ""                          # Spotify: the album's release date (2013, 2013-05 or 2013-05-17)
     redo: dict | None = None                      # "download again": what to avoid this time
+    track_no: int = 0                             # its place on the album (album downloads)
+    disc_no: int = 0
+    album_artist: str = ""
 
     @property
     def artist(self):
@@ -1148,6 +1198,38 @@ def embed_art(path, image):
         tags.delall("APIC")
         tags.add(APIC(encoding=3, mime=mime, type=3, desc="Cover", data=image))
         tags.save(path)
+
+
+def write_album_tags(path, track):
+    """Album downloads: write the album's name, artist, year and the song's place on it into the file, so every
+    music player files it under the album you downloaded (the uploader's tags often name a different release)."""
+    import mutagen
+    f = mutagen.File(path, easy=True)
+    if f is None:
+        return False
+    if f.tags is None:
+        try:
+            f.add_tags()
+        except Exception:
+            pass
+    vals = {"album": track.album, "albumartist": track.album_artist or track.artist,
+            "date": (track.album_date or "")[:10]}
+    if track.track_no:
+        vals["tracknumber"] = f"{track.track_no}/{track.album_total}" if track.album_total else str(track.track_no)
+    if track.disc_no:
+        vals["discnumber"] = str(track.disc_no)
+    changed = False
+    for k, v in vals.items():
+        if not v:
+            continue
+        try:
+            if (f.get(k) or [""])[0] != v:
+                f[k] = [v]; changed = True
+        except Exception:
+            pass   # a tag this file type can't hold
+    if changed:
+        f.save()
+    return changed
 
 
 def fetch(url):

@@ -107,9 +107,55 @@ class Library:
                 v["path"] = os.path.join(self.root, v.pop("file"))
         if self.mode != "folders":
             self.migrate_old_folders()
+        self.album_fixup()
         self.rescan()
         self.dedupe()   # clean up copies older versions made
         self.save()
+
+    def album_fixup(self):
+        """Albums downloaded before Rover kept them apart: their songs take the album's name (from the download's
+        name, "Artist - Album"), so the album shows in Albums."""
+        for pid, ids in list(self.playlists.items()):
+            if not pid.startswith("album:"):
+                continue
+            n = self.names.get(pid) or ""
+            if " - " not in n:
+                continue
+            album = n.split(" - ", 1)[1].strip()
+            kept = (self.pl_tracks.get(pid) or {}).get("t") or []   # the whole album's song list, when kept
+            total = len(kept)
+            # the album's songs: by the ids it remembered, and also by artist and title from its song list
+            # (songs you already had before the album was downloaded aren't always linked by id)
+            by_key = {}
+            for row in kept:
+                try:
+                    _, ar, ti = row
+                    by_key[song_key(ar, ti)] = True
+                except Exception:
+                    pass
+            ids = list(ids) + [("key", k) for k in by_key if k in self.songs]
+            for i in ids:
+                if isinstance(i, tuple):
+                    k = i[1]
+                    v = self.songs[k]
+                    if v.get("album") != album:
+                        v["album"] = album
+                        v.pop("album_type", None)
+                        if total:
+                            v["album_total"] = total
+                    continue
+                k = self.by_id.get(i) if hasattr(self, "by_id") else None
+                if k is None:
+                    k = next((k for k, v in self.songs.items() if i in (v.get("ids") or [])), None)
+                if k and k in self.songs and album:
+                    v = self.songs[k]
+                    if v.get("album") != album:
+                        v["album"] = album
+                        v.pop("album_type", None)   # (the other album's type no longer applies)
+                        if total:
+                            v["album_total"] = total
+                        else:
+                            v.pop("album_total", None)
 
     def configure(self, cfg):
         self.mode = cfg["storage"]
@@ -196,9 +242,16 @@ class Library:
         # remember the Spotify cover, album and artist so the app can show real pictures
         if getattr(track, "art_url", None):
             s["cover"] = track.art_url
-        if getattr(track, "album", ""):
+        if getattr(track, "from_album", False) and getattr(track, "album", ""):
+            # you downloaded this album: its songs show under it in Albums, even ones you already had from a
+            # playlist (they used to keep that playlist's album, often a compilation, so the album never appeared)
+            s["album"] = track.album
+            for f in ("album_total", "album_type", "album_date"):
+                if getattr(track, f, None):
+                    s[f] = getattr(track, f)
+        elif getattr(track, "album", ""):
             s.setdefault("album", track.album)
-        if getattr(track, "album_total", 0):
+        if getattr(track, "album_total", 0) and (getattr(track, "from_album", False) or s.get("album") == track.album):
             s["album_total"] = track.album_total
         if getattr(track, "album_type", ""):
             s["album_type"] = track.album_type
@@ -268,7 +321,7 @@ class Library:
             if not br and length:
                 br = int(st.st_size * 8 / length)
             k = round(br / 1000)
-            q.update(bits=bits, rate=rate, kbps=k)
+            q.update(bits=bits, rate=rate, kbps=k, secs=round(length))
             # m4a can be ALAC (lossless, has a bit depth) or AAC (lossy)
             if ext in ss.LOSSLESS or (ext == "m4a" and bits):
                 if ext == "m4a":
@@ -338,7 +391,7 @@ class Library:
             return os.path.join(self.playlist_dir(name), ss.safe_name(name) + ".m3u")
         return os.path.join(self.root, ss.safe_name(name) + ".m3u")
 
-    def list_playlists(self):
+    def playlist_names(self):
         names = []
         if self.mode == "folders":
             if os.path.isdir(self.pf_base):
@@ -346,8 +399,13 @@ class Library:
                          if not d.startswith(".") and os.path.isdir(os.path.join(self.pf_base, d))]
         elif os.path.isdir(self.root):
             names = [f[:-4] for f in os.listdir(self.root) if f.lower().endswith(".m3u")]
+        # albums you downloaded show in Albums, not as playlists
+        albums = {ss.safe_name(n).lower() for p, n in self.names.items() if p.startswith("album:")}
+        return [n for n in sorted(names, key=str.lower) if ss.safe_name(n).lower() not in albums]
+
+    def list_playlists(self):
         out = []
-        for n in sorted(names, key=str.lower):
+        for n in self.playlist_names():
             c = self.cover_path(n)
             songs = self.read_playlist(n)
             out.append({"name": n, "count": len(songs),
@@ -911,7 +969,7 @@ class Engine:
         self.ready.wait()
 
     # ---- called from other threads ----
-    def add_playlist(self, pid, name, image=None, dry_run=False, from_test=False, only=None, one=None):
+    def add_playlist(self, pid, name, image=None, dry_run=False, from_test=False, only=None, one=None, add_to=None):
         with self.lock:
             j = self.jobs.get(pid)
             stuck = j and j["phase"] == "loading" and time.time() - j.get("started", 0) > 180
@@ -920,7 +978,7 @@ class Engine:
             self.seq += 1
             self.jobs[pid] = {"id": pid, "name": name, "image": image, "dry_run": bool(dry_run), "seq": self.seq,
                               "from_test": bool(from_test), "only": list(only) if only else None, "one": one,
-                              "phase": "loading", "tracks": [],
+                              "phase": "loading", "tracks": [], "add_to": add_to or None,
                               "error": None, "started": time.time()}
         self._persist()
         asyncio.run_coroutine_threadsafe(self._load(pid), self.loop)
@@ -1177,6 +1235,8 @@ class Engine:
                     self.library.link(t, k)
                     self.library.mark_playlist(pid, t)
                     row.update(state="skipped", detail="already downloaded", file=self.library.path_for(k), had=True)
+                    if getattr(t, "from_album", False):   # a song you already had, now part of this album
+                        self.copier.submit(self._album_tags, self.library.path_for(k), t)
                 else:
                     rt.order[i] = (j["seq"], i)
                     rt.pending.append(i)
@@ -1483,6 +1543,24 @@ class Engine:
         with self.lock:
             return self.library.read_playlist(name)
 
+    def playlists_with(self, path):
+        """The playlists a song is in: the same file (in folder mode, a copy with the same file name counts too).
+        Reads only the playlist files, so it's quick even with a big library."""
+        want = os.path.normpath(path or "")
+        base = os.path.basename(want)
+        out = []
+        with self.lock:
+            lib = self.library
+            for n in lib.playlist_names():
+                hit = any(os.path.normpath(f) == want or (lib.mode == "folders" and os.path.basename(f) == base)
+                          for f in lib._read_m3u(lib.m3u_path(n)))
+                if not hit and lib.mode == "folders":
+                    d = lib.playlist_dir(n)
+                    hit = os.path.isfile(os.path.join(d, base))
+                if hit:
+                    out.append(n)
+        return out
+
     def allowed(self, path):
         p = os.path.realpath(path or "")
         with self.lock:
@@ -1598,7 +1676,7 @@ class Engine:
 
     def _persist(self):
         with self.lock:
-            todo = [{"id": j["id"], "name": j["name"], "image": j["image"], "only": j.get("only"), "one": j.get("one")}
+            todo = [{"id": j["id"], "name": j["name"], "image": j["image"], "only": j.get("only"), "one": j.get("one"), "add_to": j.get("add_to")}
                     for j in self.jobs.values() if j["phase"] in ("loading", "running") and not j["dry_run"]]
         try:
             atomic_json(os.path.join(DATA_DIR, "queue.json"), todo)
@@ -1613,7 +1691,7 @@ class Engine:
             except Exception:
                 continue
             for j in saved:
-                self.add_playlist(j["id"], j["name"], j.get("image"), only=j.get("only"), one=j.get("one"))
+                self.add_playlist(j["id"], j["name"], j.get("image"), only=j.get("only"), one=j.get("one"), add_to=j.get("add_to"))
             return
 
     async def _load(self, pid):
@@ -1630,7 +1708,7 @@ class Engine:
 
     async def _load_inner(self, pid):
         try:
-            sp = None if pid.startswith("dz:") else self.get_spotify()   # Deezer playlists need no Spotify
+            sp = None if pid.startswith(("dz:", "track:dz")) else self.get_spotify()   # Deezer playlists and songs need no Spotify
             one = (self.jobs.get(pid) or {}).get("one")
             if pid.startswith("redo:") and one:
                 def fetch():
@@ -1677,6 +1755,9 @@ class Engine:
             if "403" in str(e) and pid == "liked":
                 return self._fail_job(pid, "Spotify needs you to log in again to allow access to your Liked Songs.")
             return self._fail_job(pid, f"Couldn't read it from Spotify: {e}")
+        if pid.startswith("album:"):
+            for t in tracks:
+                t.from_album = True
         rt = SimpleNamespace(tracks=tracks, pending=collections.deque(), active=0, stop=asyncio.Event(),
                              preset={}, found={}, missing=set(), flex={}, order={}, later={}, auto={}, src={})
         test = self.tests.get(pid) if self.has_test(pid) else None
@@ -1708,8 +1789,14 @@ class Engine:
                 rows.append(row)
             j["tracks"] = rows
             j["phase"] = "running"
+            j.pop("ask", None); j.pop("album_src", None)
             self.rt[pid] = rt
+            # an album: first look for one person who has every song still needed, so it all comes from one copy
+            album_first = pid.startswith("album:") and len(rt.pending) >= 2 and not use_test
+            rt.hold = album_first
             self.library.save()
+        if album_first:
+            self.loop.create_task(self._album_source(pid))
         self._sync_job(pid)
         self._maybe_finish(pid)
         self.wake.set()
@@ -1754,7 +1841,7 @@ class Engine:
                         self.jobs[pid]["tracks"][i].update(state="pending", detail="trying again")
             best = None
             for pid, rt in self.rt.items():
-                if not rt.pending or rt.stop.is_set() or self.jobs.get(pid, {}).get("phase") != "running":
+                if not rt.pending or rt.stop.is_set() or self.jobs.get(pid, {}).get("phase") != "running" or getattr(rt, "hold", False):
                     continue
                 i = min(rt.pending, key=lambda x: rt.order.get(x, (0, x)))
                 k = rt.order.get(i, (0, i))
@@ -1783,6 +1870,110 @@ class Engine:
             reason += ", flexible search next"
         self._set(pid, idx, state="later", pct=0, retry_at=rt.later[idx],
                   detail=reason[:1].upper() + reason[1:])
+        return True
+
+    async def _album_source(self, pid):
+        """Album downloads: search for the album and look for one person who has every song still needed
+        (in one folder, at your quality). Found: every song comes from them. Not found: the download waits and
+        asks you whether to change your quality settings and look again, use the closest match and search for
+        the rest one by one, or search for every song one by one."""
+        rt, j = self.rt.get(pid), self.jobs.get(pid)
+        if not rt or not j:
+            return
+        idxs = list(rt.pending)
+        tracks = [rt.tracks[i] for i in idxs]
+        with self.lock:
+            j["album_src"] = "Looking for one person with the whole album…"
+        self._changed()
+        best = (0, 0, None, {})
+        try:
+            await self._ensure_client()
+            cfg = self._search_cfg(rt, idxs[0])
+            q, sc = cfg["quality"], cfg["search"]
+            t0 = tracks[0]
+            artist = ss.norm(t0.artist or ""); album = ss.norm(ss.clean_title(t0.album or ""))
+            queries = [x for x in (f"{artist} {album}".strip(), album if len(album.split()) >= 2 else "") if x]
+            excluded = getattr(self.client.searches, "excluded_search_phrases", None) or []
+            seen, groups = set(), {}
+            for query in queries:
+                if ss.blocked(query, excluded):
+                    continue
+                req = await self.client.searches.search(query)
+                for _ in range(sc["wait_seconds"] + 2):
+                    if rt.stop.is_set():
+                        raise ss.Stopped()
+                    await asyncio.sleep(1)
+                for c in ss.candidates_from_results(list(req.results)):
+                    if (c.username, c.filename) in seen:
+                        continue
+                    seen.add((c.username, c.filename))
+                    groups.setdefault((c.username, os.path.dirname(c.filename.replace("\\", "/"))), []).append(c)
+            for where, cs in groups.items():
+                picks, total = {}, 0.0
+                for i, t in zip(idxs, tracks):
+                    ok = [c for c in cs if ss.matches_track(c, t, sc["skip_words"]) and ss.passes_quality(c, t, q) is None]
+                    if ok:
+                        for c in ok:
+                            c.score = ss.score(c, t, q)
+                        picks[i] = max(ok, key=lambda c: (c.score, c.free_slot))
+                        total += picks[i].score
+                if picks and (len(picks), total) > (best[0], best[1]):
+                    best = (len(picks), total, where, picks)
+        except ss.Stopped:
+            with self.lock:
+                rt.hold = False
+            self._maybe_finish(pid)
+            return
+        except Exception:
+            best = (0, 0, None, {})   # couldn't search: carry on song by song
+            with self.lock:
+                rt.album_best = best
+            return self.album_choice(pid, "single")
+        with self.lock:
+            rt.album_best = best
+            n = len(idxs)
+            if best[0] == n:
+                j["album_src"] = f"All {n} songs from one person ({best[2][0]})"
+        if best[0] == n:
+            return self.album_choice(pid, "best", note=False)
+        with self.lock:
+            j["ask"] = {"have": best[0], "of": n, "user": best[2][0] if best[2] else ""}
+            j["album_src"] = (f"No one has the whole album at your quality. Closest: {best[0]} of {n} songs from one person."
+                              if best[0] else "No one has the whole album at your quality.")
+        self._changed()
+
+    def album_choice(self, pid, choice, note=True):
+        """Your answer to "no one has the whole album": "retry" (look again, e.g. after changing your quality
+        settings), "best" (the closest match for what they have, the rest one by one) or "single" (every song
+        one by one)."""
+        rt, j = self.rt.get(pid), self.jobs.get(pid)
+        if not rt or not j:
+            return False
+        if choice == "retry":
+            with self.lock:
+                j.pop("ask", None)
+            self.loop.call_soon_threadsafe(lambda: self.loop.create_task(self._album_source(pid)))
+            self._changed()
+            return True
+        with self.lock:
+            best = getattr(rt, "album_best", (0, 0, None, {}))
+            if choice == "best" and best[3]:
+                for i, c in best[3].items():
+                    if i in rt.pending:
+                        rt.preset[i] = [c]
+                akey = (rt.tracks[next(iter(best[3]))].album or "").lower()
+                if akey and best[2]:
+                    rt.src[akey] = [best[2]]
+                if note and best[0]:
+                    j["album_src"] = f"{best[0]} songs from one person; looking for the rest one by one"
+            elif note:
+                j["album_src"] = "Looking for each song one by one"
+            j.pop("ask", None)
+            rt.hold = False
+        self.loop.call_soon_threadsafe(self.wake.set)   # (also called from the app's request threads)
+        self.loop.call_soon_threadsafe(self._ensure_workers)
+        self.loop.call_soon_threadsafe(self._maybe_finish, pid)
+        self._changed()
         return True
 
     def _search_cfg(self, rt, idx):
@@ -1913,6 +2104,12 @@ class Engine:
                     self.library.add(t, path)
                     self.library.mark_playlist(pid, t)
                     self.library.save()
+                self.copier.submit(self._album_tags, path, t)
+                if job.get("add_to"):   # a suggested song you added to one of your playlists: it joins it once it's here
+                    try:
+                        self.playlist_add(job["add_to"], [path])
+                    except Exception:
+                        pass
                 result = {"path": path}
                 self._set(pid, idx, file=path)   # playable from the download screen
                 self._sync_job(pid)
@@ -1968,7 +2165,7 @@ class Engine:
             j = self.jobs.get(pid)
             if not j or j["phase"] != "running" or not rt:
                 return
-            if rt.pending or rt.active or rt.later:
+            if rt.pending or rt.active or rt.later or getattr(rt, "hold", False):
                 return
             j["phase"] = "stopped" if rt.stop.is_set() else "finished"
             for t in j["tracks"]:
@@ -1989,7 +2186,7 @@ class Engine:
         with self.lock:
             j, rt = self.jobs.get(pid), self.rt.get(pid)
             if not j or not rt or j["dry_run"] or pid.startswith(("track:", "redo:")):
-                return
+                return   # (albums still get a playlist file for other music players; Rover shows them in Albums instead)
             paths = []
             for t in rt.tracks:
                 k = self.library.find(t)
@@ -1997,6 +2194,15 @@ class Engine:
                     paths.append(self.library.path_for(k))
             name, image = j["name"], j.get("image")
         self.copier.submit(self._write_job_playlist, name, paths, image)
+
+    def _album_tags(self, path, track):
+        """(in the background) the album's details into a song file from an album download"""
+        if not path or not getattr(track, "from_album", False) or not self.cfg.get("album_tags", True):
+            return
+        try:
+            ss.write_album_tags(path, track)
+        except Exception:
+            pass
 
     def _write_job_playlist(self, name, paths, image=None):
         try:

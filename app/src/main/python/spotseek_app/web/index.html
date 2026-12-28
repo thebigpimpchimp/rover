@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0d0e11">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" id="favicon" href="/icon.svg">
@@ -54,6 +54,8 @@
   /* playlist pages: a soft wash of the cover's colour at the top, fading into the background */
   #pageTint { position: fixed; left: 0; right: 0; top: 0; height: 75vh; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .6s ease;
     background: linear-gradient(180deg, var(--tint-top) 0, var(--tint-top) 72px, var(--tint-mid) 38%, var(--bg) 100%); }
+  @property --tint { syntax: "<color>"; inherits: true; initial-value: #000; }
+  body { transition: --tint .5s ease; }
   body { --tint: #000; --tint-top: color-mix(in srgb, var(--tint) 24%, var(--bg)); --tint-mid: color-mix(in srgb, var(--tint) 9%, var(--bg)); }
   body.tinted #pageTint { opacity: 1; }
   header { transition: background-color .6s ease; }
@@ -308,6 +310,10 @@
     max-width: 720px; margin: 0 auto; max-height: 88vh; display: flex; flex-direction: column; }
   .sheet:not(.on) { visibility: hidden; transition: transform .25s ease, visibility 0s .25s; }
   .sheet.on { transform: none; }
+  /* a sheet is open: only the sheet scrolls, never the page behind it */
+  html.sheet-lock, html.sheet-lock body { overflow: hidden !important; overscroll-behavior: none; }
+  .sheet { overscroll-behavior: contain; }
+  #scrim { touch-action: none; }
   .grab { width: 40px; height: 4px; background: var(--line); border-radius: 2.5px; margin: 0 auto 16px; flex: none; }
   .sheet-head { display: flex; gap: 14px; align-items: center; margin-bottom: 16px; }
   .sheet-head img { width: 72px; height: 72px; border-radius: 7px; object-fit: cover; background: var(--card2); flex: none; }
@@ -871,6 +877,7 @@
   /* ---- Orbit full-screen player ---- */
   .fp-art { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
   .fp-art img { -webkit-user-drag: none; }
+  .fp-ghost { display: none; }
   #fpArt { max-width: 400px; border-radius: 26px !important; box-shadow: 0 0 70px rgba(143, 184, 255, .16), 0 18px 40px rgba(0, 0, 0, .3); transition: opacity .15s, transform .3s; }
   /* centred like the Orbit ring layout: song, artist, quality chip, then the timeline and controls */
   .fp-meta { flex-direction: column; align-items: center; gap: 0; text-align: center; }
@@ -988,6 +995,160 @@
   .cpl-list .row-i { cursor: pointer; }
   .cpl-list .row-i > img, .cpl-list .row-i > .art { width: 64px; height: 64px; border-radius: 8px; object-fit: cover; flex: none; }
   .cpl-more { display: grid; place-items: center; min-height: 60px; color: var(--dim); font-size: calc(13px * var(--ts, 1)); padding-bottom: calc(var(--dockb, 90px) + 20px); }
+  /* Change cover */
+  #coverSheet .sheet-head img { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; flex: none; background: var(--card2); }
+  .cv-btn { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 4px; background: none; border: 0; color: var(--text); font: inherit; font-size: calc(15.5px * var(--ts, 1)); text-align: left; cursor: pointer; }
+  .cv-btn .i { width: 22px; height: 22px; color: var(--accent); flex: none; }
+  .cv-h { font-size: calc(13px * var(--ts, 1)); color: var(--dim); margin: 14px 4px 8px; }
+  .cv-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 0 2px 8px; }
+  .cv-opt { background: none; border: 0; padding: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+  .cv-opt img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; display: block; background: var(--card2); }
+  .cv-opt b { display: block; font-size: calc(12px * var(--ts, 1)); font-weight: 500; margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cv-opt small { display: block; font-size: calc(11px * var(--ts, 1)); color: var(--dim); }
+  .cv-opt.small img { opacity: .45; } .cv-opt.small small { color: #ff8a80; }
+  .cv-opt:disabled { cursor: default; }
+  .cv-note { font-size: calc(12.5px * var(--ts, 1)); color: var(--dim); margin: 2px 4px 10px; }
+  .cv-search { margin: 0 2px 10px; }
+  /* albums: no one had every song */
+  .ask-card { background: var(--card); border-radius: 20px; padding: 16px; margin: 12px 0; border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); }
+  .ask-card b { display: block; font-size: calc(16px * var(--ts, 1)); margin-bottom: 4px; }
+  .ask-card p { margin: 0 0 12px; color: var(--dim); font-size: calc(13.5px * var(--ts, 1)); line-height: 1.45; }
+  .ask-card .acts { display: flex; flex-direction: column; gap: 8px; }
+  .ask-card button { height: 44px; border-radius: 14px; border: 0; background: var(--card2); color: var(--text); font: inherit; font-size: calc(14.5px * var(--ts, 1)); font-weight: 500; }
+  .ask-card button.pri { background: var(--accent); color: var(--bg); }
+  .album-src { color: var(--dim); font-size: calc(13px * var(--ts, 1)); margin: 6px 0 0; }
+  /* nothing may make the page wider than the screen: sideways slack let the whole page (and the fixed bars) drift as you scrolled */
+  html, body { overflow-x: clip; max-width: 100%; }
+  /* ---- playlist & album page layouts ---- */
+body.ph-on #v-plview .pl-head, body.ph-on #v-plview .pv-bar, body.ph-on #v-lalbum .al-head, body.ph-on #v-lalbum #laName, body.ph-on #v-lalbum .al-meta, body.ph-on #v-lalbum .pv-bar { display: none !important; }
+.ph { position: relative; margin: 6px 0 12px; }
+.ph .i { width: 20px; height: 20px; } .ph .i.fill { fill: currentColor; stroke: none; }
+.ph h2 { margin: 0; font-weight: 650; letter-spacing: -.3px; }
+.ph .ph-cov { overflow: hidden; background: var(--card2); position: relative; aspect-ratio: 1; }
+.ph .ph-cov img, .ph-ban img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ph .ph-cov .mosaic, .ph-ban .mosaic { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; }
+.ph .ph-cov .mosaic img, .ph-ban .mosaic img { position: static; }
+.ph-fab { width: 60px; height: 60px; border-radius: 50%; border: 0; background: var(--accent); color: var(--bg); display: grid; place-items: center; box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 40%, transparent); flex: none; }
+.ph-fab .i { width: 26px; height: 26px; }
+/* A — side by side, blurred backdrop */
+body[data-pgs="a"] .ph .ph-bg { position: absolute; inset: -80px -22px -10px; background-size: cover; background-position: center; filter: blur(40px) brightness(.5) saturate(1.4); z-index: -1; mask-image: linear-gradient(#000 40%, transparent); }
+body[data-pgs="a"] .ph .ph-row { display: flex; gap: 16px; align-items: flex-end; padding-top: 18px; }
+body[data-pgs="a"] .ph .ph-cov { width: 46%; border-radius: 14px; box-shadow: 0 16px 40px rgba(0,0,0,.45); flex: none; }
+body[data-pgs="a"] .ph .ph-tx { min-width: 0; display: flex; flex-direction: column; gap: 4px; padding-bottom: 4px; }
+body[data-pgs="a"] .ph .ph-tx small { font-size: calc(11px * var(--ts, 1)); letter-spacing: 1.4px; color: var(--dim); }
+body[data-pgs="a"] .ph .ph-tx h2 { font-size: calc(28px * var(--ts, 1)); line-height: 1.1; }
+body[data-pgs="a"] .ph .ph-tx span { font-size: calc(14px * var(--ts, 1)); } body[data-pgs="a"] .ph .dim { color: var(--dim); font-size: calc(13px * var(--ts, 1)) !important; }
+body[data-pgs="a"] .ph .ph-acts { display: flex; align-items: center; gap: 8px; margin-top: 18px; }
+.ph-pill { display: inline-flex; align-items: center; gap: 5px; height: 40px; padding: 0 12px; white-space: nowrap; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-size: calc(14px * var(--ts, 1)); }
+body[data-pgs="a"] .ph .ph-pill .i { width: 17px; height: 17px; }
+body[data-pgs="a"] .ph .ph-fab { margin-left: auto; }
+/* B — Spotify-like: cover, title left, actions left / big play right */
+body[data-pgs="b"] .ph .ph-cov { width: 68%; margin: 14px auto 18px; border-radius: 10px; box-shadow: 0 18px 44px rgba(0,0,0,.5); }
+body[data-pgs="b"] .ph h2 { font-size: calc(30px * var(--ts, 1)); }
+body[data-pgs="b"] .ph .ph-who { font-size: calc(14px * var(--ts, 1)); margin-top: 6px; } body[data-pgs="b"] .ph .ph-meta { font-size: calc(13px * var(--ts, 1)); color: var(--dim); margin-top: 2px; }
+body[data-pgs="b"] .ph .ph-acts { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+body[data-pgs="b"] .ph .l, body[data-pgs="b"] .ph .r { display: flex; align-items: center; gap: 6px; }
+.ph-ic { width: 44px; height: 44px; border-radius: 50%; border: 0; background: none; color: var(--dim); display: grid; place-items: center; }
+.ph-ic.big2 { color: var(--accent); } .ph-ic .i { width: 24px; height: 24px; }
+/* C — wide banner with the title on it, two big buttons */
+body[data-pgs="c"] .ph .ph-ban { position: relative; height: 230px; border-radius: 24px; overflow: hidden; margin-top: 8px; }
+body[data-pgs="c"] .ph .ph-ban > img, body[data-pgs="c"] .ph .ph-ban .mosaic { position: absolute; inset: 0; }
+body[data-pgs="c"] .ph .ph-ov { position: absolute; inset: auto 0 0 0; padding: 60px 18px 16px; background: linear-gradient(transparent, rgba(0,0,0,.78)); color: #fff; }
+body[data-pgs="c"] .ph .ph-ov small { font-size: calc(11px * var(--ts, 1)); letter-spacing: 1.4px; opacity: .8; } body[data-pgs="c"] .ph .ph-ov h2 { font-size: calc(32px * var(--ts, 1)); } body[data-pgs="c"] .ph .ph-ov span { font-size: calc(13px * var(--ts, 1)); opacity: .85; }
+.ph-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.ph-big { height: 52px; border-radius: 18px; border: 0; background: var(--card); color: var(--text); font: inherit; font-size: calc(16px * var(--ts, 1)); font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.ph-big.pri { background: var(--accent); color: var(--bg); }
+.ph-chips { display: flex; gap: 8px; margin-top: 10px; }
+.ph-chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; border: 0; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font: inherit; font-size: calc(13px * var(--ts, 1)); }
+.ph-chip .i { width: 16px; height: 16px; }
+/* D — compact with a stats card */
+body[data-pgs="d"] .ph .ph-row { display: flex; gap: 14px; align-items: center; margin-top: 14px; }
+body[data-pgs="d"] .ph .ph-cov { width: 104px; border-radius: 16px; flex: none; }
+body[data-pgs="d"] .ph .ph-tx h2 { font-size: calc(26px * var(--ts, 1)); } body[data-pgs="d"] .ph .ph-tx span { color: var(--dim); font-size: calc(14px * var(--ts, 1)); }
+.ph-stats { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 16px; background: var(--card); border-radius: 18px; padding: 12px 4px; }
+.ph-stats div { text-align: center; } .ph-stats b { display: block; font-size: calc(16px * var(--ts, 1)); } .ph-stats small { font-size: calc(11px * var(--ts, 1)); color: var(--dim); }
+.ph-stats div + div { border-left: 1px solid var(--line); }
+.ph-seg { display: flex; gap: 8px; margin-top: 12px; }
+.ph-seg button { flex: 1; height: 48px; border-radius: 16px; border: 0; background: var(--card); color: var(--text); font: inherit; font-size: calc(15px * var(--ts, 1)); font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 7px; }
+.ph-seg .pri { flex: 1.6; background: var(--accent); color: var(--bg); } .ph-seg .ico { flex: none; width: 48px; }
+.ph-seg .ph-shuf { flex: none; padding: 0 18px; white-space: nowrap; }   /* sized to its words, with room around them; Play takes what's left */
+.ph-seg .pri { flex: 1 1 auto; min-width: 0; }
+bodybody[data-pgs="d"] .ph #pvList, bodybody[data-pgs="d"] .ph #laList, bodybody[data-pgs="e"] .ph #pvList, bodybody[data-pgs="e"] .ph #laList { counter-reset: rdn; }
+bodybody[data-pgs="d"] .ph #pvList > li, bodybody[data-pgs="d"] .ph #laList > li, bodybody[data-pgs="e"] .ph #pvList > li, bodybody[data-pgs="e"] .ph #laList > li { counter-increment: rdn; }
+bodybody[data-pgs="d"] .ph #pvList > li::before, bodybody[data-pgs="d"] .ph #laList > li::before, bodybody[data-pgs="e"] .ph #pvList > li::before, bodybody[data-pgs="e"] .ph #laList > li::before { content: counter(rdn); width: 18px; text-align: right; color: var(--dim); font-size: calc(13px * var(--ts, 1)); margin-right: 6px; flex: none; }
+/* E — immersive cover with a floating glass control bar */
+body[data-pgs="e"] .ph { margin: -12px -22px 12px; }
+body[data-pgs="e"] .ph .ph-imm { position: relative; height: 340px; overflow: hidden; }
+body[data-pgs="e"] .ph .ph-imm .ph-cov { position: absolute; inset: 0; aspect-ratio: auto; }
+body[data-pgs="e"] .ph .ph-fade { position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.25), transparent 30%, transparent 45%, var(--bg)); }
+body[data-pgs="e"] .ph .ph-tx { position: absolute; left: 22px; right: 22px; bottom: 44px; }
+body[data-pgs="e"] .ph .ph-tx small { font-size: calc(11px * var(--ts, 1)); letter-spacing: 1.4px; color: rgba(255,255,255,.8); } body[data-pgs="e"] .ph .ph-tx h2 { font-size: calc(34px * var(--ts, 1)); color: #fff; text-shadow: 0 2px 16px rgba(0,0,0,.4); } body[data-pgs="e"] .ph .ph-tx span { font-size: calc(13px * var(--ts, 1)); color: rgba(255,255,255,.8); }
+.ph-glass { position: relative; margin: -28px 22px 0; display: flex; gap: 6px; padding: 6px; border-radius: 22px; background: color-mix(in srgb, var(--card) 70%, transparent); backdrop-filter: blur(18px); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.ph-glass button { flex: 1; height: 46px; border-radius: 16px; border: 0; background: none; color: var(--text); display: grid; place-items: center; font: inherit; }
+.ph-glass .pri { flex: 2.2; background: var(--accent); color: var(--bg); display: flex; align-items: center; justify-content: center; gap: 7px; font-weight: 600; font-size: calc(15px * var(--ts, 1)); }
+
+/* the old top of these pages is replaced by the layouts above */
+#v-plview .pl-head, #v-plview .pv-bar, #v-lalbum .al-head, #v-lalbum #laName, #v-lalbum .al-meta, #v-lalbum .pv-bar { display: none !important; }
+.ph:empty { display: none; }
+.ph h2 { overflow-wrap: anywhere; line-height: 1.12; }
+.ph h2.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ph-shuf.on { color: var(--accent) !important; border-color: color-mix(in srgb, var(--accent) 55%, transparent) !important; background: color-mix(in srgb, var(--accent) 14%, var(--card)) !important; }
+/* switched on: a ring in the accent colour, drawn inside the button's own edge so it's exactly the button's size and shape */
+.ph-shuf.on { box-shadow: inset 0 0 0 2px var(--accent) !important; }
+.ph-big.ph-shuf.on, .ph-seg .ph-shuf.on { background: color-mix(in srgb, var(--accent) 18%, var(--card)) !important; }
+.ph .liked-cover { background: linear-gradient(135deg, hsl(248 60% 52%), hsl(220 85% 72%)); display: grid; place-items: center; color: #fff; }
+.ph .liked-cover svg { width: 42%; height: 42%; fill: #fff; }
+.ph .ph-cov > svg.i, .ph .ph-ban > svg.i { width: 40%; height: 40%; margin: 30%; color: var(--dim); }
+.ph-fab .i { transform: translateX(2px); }   /* the play triangle looks centred when it's nudged right a touch */
+.ph-pill .i { width: 17px; height: 17px; }
+/* layout A: a "▶ Play" pill at the end of the row, the same height as the other buttons; the row always fits
+   inside the page's margins (the other buttons give up a little room first) */
+body[data-pgs="a"] .ph .ph-acts { gap: 6px; }
+body[data-pgs="a"] .ph .ph-pill { height: 44px; padding: 0 11px; gap: 5px; font-size: calc(13px * var(--ts, 1)); flex: 0 1 auto; min-width: 0; }
+body[data-pgs="a"] .ph .ph-pill .i { flex: none; }
+body[data-pgs="a"] .ph .ph-pill span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body[data-pgs="a"] .ph .ph-pill.ico-only { padding: 0; width: 44px; height: 44px; justify-content: center; flex: none; }
+body[data-pgs="a"] .ph .ph-pill.ph-shuf { flex: none; padding: 0 14px; height: 44px; }
+body[data-pgs="a"] .ph .ph-pill.ico-only span { display: none; }
+body[data-pgs="a"] .ph .ph-fab { width: auto; height: 44px; padding: 0 18px 0 14px; border-radius: 999px; margin-left: auto; display: flex; align-items: center; gap: 6px;
+  font: inherit; font-weight: 600; font-size: calc(15px * var(--ts, 1)); box-shadow: none; flex: none; }
+body[data-pgs="a"] .ph .ph-fab::after { content: "Play"; }
+body[data-pgs="a"] .ph .ph-fab .i { width: 18px; height: 18px; transform: none; }
+  /* ---- playlist suggestions (a quiet card strip) & Delete, at the bottom ---- */
+  #pvDelete, #pvDelHelp { display: none !important; }
+  #v-plview.pv-wait > * { visibility: hidden; }
+  #v-plview > * { animation: none; }
+  #v-plview:not(.pv-wait) > * { animation: pvIn .16s ease-out; }
+  @keyframes pvIn { from { opacity: 0; } to { opacity: 1; } }
+  .pv-foot { margin: 35px 0 10px; }   /* 35% more room above the suggestions (was 26px) */
+  .sg-h, .pk-sg-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--dim); font-size: calc(13px * var(--ts, 1)); margin: 0 0 8px; }
+  .pk-sg-h { font-size: calc(12.5px * var(--ts, 1)); margin: 0 2px 6px; } .pk-sg-h small { font-size: inherit; opacity: .8; }
+  .sg-refresh { background: none; border: 0; padding: 4px 0 4px 8px; color: var(--accent); font: inherit; font-size: calc(12.5px * var(--ts, 1)); cursor: pointer; flex: none; }
+  .sg-wait { color: var(--dim); font-size: calc(12.5px * var(--ts, 1)); padding: 6px 0; }
+  .sg-strip { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+  .sg-strip::-webkit-scrollbar, .pk-sg-rows::-webkit-scrollbar { display: none; }
+  .sg-card { width: 108px; flex: none; min-width: 0; } .sg-card .cv { position: relative; }
+  .sg-card img { width: 108px; height: 108px; border-radius: 10px; object-fit: cover; display: block; background: var(--card2); }
+  .sg-card b, .sg-card > span { display: block; font-size: calc(12px * var(--ts, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sg-card > span { color: var(--dim); }
+  .sg-card b { margin-top: 5px; font-weight: 500; }
+  .sg-card .cv .pv { position: absolute; left: 6px; bottom: 6px; width: 30px; height: 30px; margin: 0; background: rgba(0,0,0,.55); color: #fff; border: 0; backdrop-filter: blur(6px); }
+  .sg-add { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--text); display: grid; place-items: center; flex: none; }
+  .sg-add .i { width: 16px; height: 16px; } .sg-add.on { color: var(--accent); border-color: transparent; }
+  .sg-add.ov { position: absolute; right: 6px; bottom: 6px; width: 30px; height: 30px; background: rgba(0,0,0,.55); border: 0; color: #fff; backdrop-filter: blur(6px); }
+  .sg-add.ov.on { color: var(--accent); }
+  .sg-tail { flex: none; width: 60px; display: grid; place-items: center; align-self: center; }
+  .sg-strip .sg-tail { height: 108px; }
+  .pv-del-pill { display: flex; align-items: center; gap: 6px; margin: 26px auto 0; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid color-mix(in srgb, #ff6b6b 35%, transparent); background: none; color: #ff8a80; font: inherit; font-size: calc(13px * var(--ts, 1)); }
+  .pv-del-pill .i { width: 15px; height: 15px; }
+  .pv-del-help { text-align: center; color: var(--dim); font-size: calc(11.5px * var(--ts, 1)); margin: 4px 0 0; opacity: .8; }
+  /* Add songs: two rows of suggestion pills along the top, scrolling sideways */
+  .pk-sugg:empty { display: none; }
+  .pk-sg-rows { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); grid-auto-columns: 224px; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
+  .pk-sg-rows .sg-tail { grid-row: span 2; width: 60px; }
+  .pk-sg { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 5px 5px 5px 4px; border-radius: 999px; background: var(--card2); }
+  .pk-sg .pv { transform: scale(.85); margin: 0; }
+  .pk-sg .t { flex: 1; min-width: 0; } .pk-sg b, .pk-sg .t span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: calc(13px * var(--ts, 1)); } .pk-sg .t span { color: var(--dim); font-size: calc(11.5px * var(--ts, 1)); }
+  .pk-sg .sg-add { width: 30px; height: 30px; border: 0; background: var(--card); }
   /* stats off: the hidden "Your listening stats" row leaves no line behind */
   body.stats-off #statsSec .card > .row { border-top: 0 !important; }
   /* playlist page: the tick, download button and spinner share one column, right next to the song length */
@@ -1098,6 +1259,8 @@
     & .fp-art { position: absolute; left: 0; right: 0; top: 0; bottom: 26%; padding: 0; z-index: 0; container-type: normal; }
     & .fp-cw { width: 100%; height: 100%; aspect-ratio: auto; }
     & #fpArt { border-radius: 0 !important; box-shadow: none; object-fit: cover; }
+    & .fp-cw { overflow: hidden; }   /* the sliding pictures stay inside the picture's area */
+    & .fp-ghost { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 0; z-index: 0; pointer-events: none; }
     & .fp-cw::after { content: ""; position: absolute; inset: 0; pointer-events: none;
       background: linear-gradient(to bottom, rgba(0, 0, 0, .35), transparent 22%, transparent 45%, color-mix(in srgb, var(--bg) 85%, transparent) 82%, var(--bg)); }
     & .fp-lyr { order: -1; position: relative; z-index: 1; margin-top: auto; text-align: center; padding-left: 34px; }
@@ -1177,14 +1340,14 @@
   /* F · Stack: the next songs' covers peek out behind this one, with Up next at the bottom */
   body.fpv-stack #fp:not(.det) {
     & .fp-art { padding: 20px 0 8px; }
-    & .fp-cw { --cwmax: 330px; width: min(80cqw, 100cqh, var(--cwmax)); }
+    & .fp-cw { --cwmax: 363px; width: min(88cqw, 100cqh, var(--cwmax)); }   /* 10% bigger than before (80cqw / 330px) */
     & #fpArt { position: relative; }
     & #fpArt { border-radius: 22px !important; box-shadow: 0 22px 50px rgba(0, 0, 0, .5); }
     & .fp-back { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 22px; z-index: -1; max-width: none; background: var(--card2); }
-    & .fp-back.b1 { transform: translateX(12%) scale(.9); filter: brightness(.5); z-index: -1; }
-    & .fp-back.b2 { transform: translateX(22%) scale(.8); filter: brightness(.3); z-index: -2; }
-    & .fp-back.p1 { transform: translateX(-12%) scale(.9); filter: brightness(.5); z-index: -1; }
-    & .fp-back.p2 { transform: translateX(-22%) scale(.8); filter: brightness(.3); z-index: -2; }
+    & .fp-back.b1 { transform: translateX(11%) scale(.9); filter: brightness(.5); z-index: -1; }
+    & .fp-back.b2 { transform: translateX(20.4%) scale(.8); filter: brightness(.3); z-index: -2; }
+    & .fp-back.p1 { transform: translateX(-11%) scale(.9); filter: brightness(.5); z-index: -1; }
+    & .fp-back.p2 { transform: translateX(-20.4%) scale(.8); filter: brightness(.3); z-index: -2; }
     & .fp-back[src=""], & .fp-back:not([src]) { display: none; }
     & .fp-chip { display: none; }
     & #fpQueueBtn { display: none; }
@@ -1314,6 +1477,7 @@
   .theme-pick button { border-radius: 18px; padding: 10px 4px 8px; background: var(--card2); color: var(--dim); font-size: calc(12.5px * var(--ts, 1)); border: 1.5px solid transparent; }
   .theme-pick button.on { border-color: var(--accent); color: var(--text); }
   .theme-pick i { display: block; width: 34px; height: 34px; border-radius: 50%; margin: 0 auto 6px; }
+.help:empty { display: none; }
 </style>
 </head>
 <body>
@@ -1535,6 +1699,7 @@
 
   <!-- one of your albums -->
   <section id="v-lalbum" class="hidden">
+    <div class="ph" id="laHead"></div>
     <div class="al-head"><img id="laImg" alt=""></div>
     <h2 class="pg-name" id="laName"></h2>
     <div class="al-meta" style="text-align:center"><div id="laInfo"></div></div>
@@ -1556,10 +1721,11 @@
       <button class="btn sm" id="avShuffle"><svg class="i" style="width:16px;height:16px"><use href="#i-shuffle"/></svg>Shuffle</button>
     </div>
     <ul class="list" id="avList"></ul>
-    <p class="help" style="text-align:center;margin-top:16px">Artists are made automatically from your downloads. The songs aren't copied: this is the same file as in your library and playlists.</p>
+    <p class="help" style="text-align:center;margin-top:16px">Built from your downloads. Songs aren't copied.</p>
   </section>
 
   <section id="v-plview" class="hidden">
+    <div class="ph" id="pvHead"></div>
     <div class="pl-head">
       <div class="pl-cover" id="pvCover"></div>
       <h2 class="pg-name" id="pvName" style="margin:2px 0 0"></h2>
@@ -1574,6 +1740,7 @@
     </div>
     <ul class="list" id="pvList"></ul>
     <div class="empty hidden" id="pvEmpty">No songs yet. Tap <b>+</b>, or use ⋯ on any song in your library.</div>
+    <div class="pv-foot" id="pvFoot"></div>
     <button class="btn block danger" id="pvDelete" style="margin-top:20px">Delete playlist</button>
     <p class="help" style="text-align:center" id="pvDelHelp">Deleting a playlist keeps the songs in your music folder.</p>
   </section>
@@ -1589,6 +1756,7 @@
     <div class="summary" id="jSummary"></div>
     <div class="job-actions hidden" id="jActions"></div>
     <div class="client-err hidden" id="jClientErr"></div>
+    <div id="jAsk"></div>
     <div class="sched-note hidden" id="jSched"><div><b>Scheduled</b><span id="jSchedTxt"></span></div><button class="btn sm" id="jSchedNow">Download now</button></div>
     <div class="card hidden" id="jDone" style="padding:14px 16px"></div>
     <div class="live hidden" id="live">
@@ -1606,10 +1774,10 @@
       <div class="set-sugg hidden" id="setSugg" role="listbox"></div>
     </div>
     <div class="set-none hidden" id="setNone"></div>
-    <div class="simp-note simp-only">Settings are simplified, so only the main options are shown. Your other settings are kept as you left them. To change one of them, search for it above, or turn off <b>Simplify settings</b> to see everything.</div>
+    <div class="simp-note simp-only">Showing the main options. Search to find any other setting.</div>
     <div class="set-sec" data-sec="general"><div class="card">
       <div class="row" style="padding:0">
-        <div class="lbl">Simplify settings<small class="keep">Shows fewer, simpler options and hides most explanations. Anything you've set in the full settings is kept, and only changes if you change it here.</small></div>
+        <div class="lbl">Simplify settings<small class="keep">Fewer options, fewer explanations. Your other settings are kept.</small></div>
         <label class="switch"><input type="checkbox" id="simpleView"><span></span></label>
       </div>
     </div></div>
@@ -1617,11 +1785,11 @@
     <div class="sec-title">Listening stats</div>
     <div class="card">
       <button class="row" id="statsOpen" type="button" style="width:100%;text-align:left;background:none;border-radius:0;font:inherit;color:inherit">
-        <div class="lbl">Your listening stats<small class="keep">Your top songs, artists, albums and playlists, and how much you've listened. Kept on this phone only.</small></div>
+        <div class="lbl">Your listening stats<small class="keep">Your top songs, artists and listening time. Stays on this phone.</small></div>
         <svg class="i" style="flex:none;color:var(--dim)"><use href="#i-chev"/></svg>
       </button>
       <div class="row">
-        <div class="lbl">Keep listening stats<small>Off: Rover stops counting and the stats page is hidden.</small></div>
+        <div class="lbl">Keep listening stats</div>
         <label class="switch"><input type="checkbox" id="statsOn"><span></span></label>
       </div>
     </div>
@@ -1636,6 +1804,10 @@
       <div class="field adv" id="playerStyleWrap">
         <label>Player style</label>
         <div class="chips" id="playerStyle"></div>
+      </div>
+      <div class="field adv" id="pageStyleWrap">
+        <label>Playlist &amp; album pages</label>
+        <div class="chips" id="pageStyle"></div>
       </div>
       <div class="field adv" id="listStyleWrap">
         <label>List style</label>
@@ -1652,7 +1824,7 @@
       <div class="field" id="glassWrap">
         <label>Panel transparency <span class="range-val" id="glassV"></span></label>
         <input type="range" id="glass" min="0" max="9" step="1">
-        <p class="help">How see-through the panels, bars and boxes are. All the way left is fully coloured; further right lets more of the background show through, frosted.</p>
+        <p class="help">How see-through panels and bars are.</p>
       </div>
       <div class="field" id="fTagNumWrap">
         <label>Number on quality tags</label>
@@ -1660,11 +1832,15 @@
         <p class="help" id="fTagNumHelp"></p>
       </div>
       <div class="row">
-        <div class="lbl">Show file sizes<small>Shows how big each song's file is (like 32.4 MB) in your library, menus and song details.</small></div>
+        <div class="lbl">Song suggestions<small>Song ideas at the bottom of playlists and in Add songs, from Deezer.</small></div>
+        <label class="switch"><input type="checkbox" id="sugOnSw"><span></span></label>
+      </div>
+      <div class="row">
+        <div class="lbl">Show file sizes<small>Show each song's file size.</small></div>
         <label class="switch"><input type="checkbox" id="showSizes"><span></span></label>
       </div>
       <div class="row">
-        <div class="lbl">File badges in your library<small>Shows the format and quality tags (like FLAC · 24-bit) next to your songs.</small></div>
+        <div class="lbl">File badges in your library<small>Show tags like FLAC · 24-bit next to songs.</small></div>
         <label class="switch"><input type="checkbox" id="showBadges"><span></span></label>
       </div>
     </div>
@@ -1673,23 +1849,27 @@
     <div class="sec-title">Player &amp; playback</div>
     <div class="card">
       <div class="row" style="padding-top:0">
-        <div class="lbl">Synced lyrics<small>Shows the words in time with the song in the full-screen player. Tap them to read them full screen. Lyrics come from the song file or LRCLIB, a free lyrics library, and are saved on your phone.</small></div>
+        <div class="lbl">Synced lyrics<small>Lyrics in the full-screen player, from the song file or LRCLIB.</small></div>
         <label class="switch"><input type="checkbox" id="lyricsOn"><span></span></label>
       </div>
       <div class="row lyr-sub">
-        <div class="lbl">Time lyrics to the music<small>Off: lyrics still show in the same lyrics window, just without following along. This is in case a song's length is different from the standard version, like live music. You can also switch timing off for one song in its lyrics window.</small></div>
+        <div class="lbl">Time lyrics to the music<small>Turn off if lyrics drift, e.g. on live recordings that differ from the standard version.</small></div>
         <label class="switch"><input type="checkbox" id="lyrTimeOn"><span></span></label>
       </div>
       <div class="row lyr-sub">
-        <div class="lbl">Download lyrics with songs where possible<small>Downloads each song's lyrics from LRCLIB, a free, open lyrics library that lets apps download from it, and keeps them on your phone so they're there offline too. Timed lyrics are saved as an .lrc file next to the song, which other music players can also use.</small></div>
+        <div class="lbl">Download lyrics with songs where possible<small>Saves lyrics from LRCLIB next to each song (.lrc), so they work offline and in other players.</small></div>
         <label class="switch"><input type="checkbox" id="lyrDlOn"><span></span></label>
       </div>
       <div class="row">
-        <div class="lbl">Scroll long titles<small>When a song's name is too long to fit in the full-screen player, it slowly scrolls so you can read all of it. Off: long names are cut short with “…”.</small></div>
+        <div class="lbl">Autoplay<small>Keep playing songs from your library after your pick ends.</small></div>
+        <label class="switch"><input type="checkbox" id="autoplayOn"><span></span></label>
+      </div>
+      <div class="row">
+        <div class="lbl">Scroll long titles<small>Scroll long song names in the full-screen player.</small></div>
         <label class="switch"><input type="checkbox" id="titleScrollOn"><span></span></label>
       </div>
         <div class="row">
-          <div class="lbl">Gapless playback<small>No silence between songs, so live albums and mixes flow straight on. In bit-perfect, songs with the same sample rate play back to back with no gap; when the sample rate changes, your DAC needs a moment to switch.</small></div>
+          <div class="lbl">Gapless playback<small>No silence between songs. In bit-perfect, a sample-rate change still needs a brief pause.</small></div>
           <label class="switch"><input type="checkbox" id="fGapless"><span></span></label>
         </div>
         <div class="field" style="margin:12px 0 4px">
@@ -1699,7 +1879,7 @@
         </div>
         <div class="app-only">
         <div class="row">
-          <div class="lbl">Bit-perfect playback <span class="soon-tag hidden" id="fBpSoon">Coming soon</span><small>Sends each song's exact samples straight to a supported USB DAC, at the file's own sample rate and bit depth, with no Android mixing or resampling.</small></div>
+          <div class="lbl">Bit-perfect playback <span class="soon-tag hidden" id="fBpSoon">Coming soon</span><small>Sends audio untouched to a USB DAC at its own sample rate and bit depth.</small></div>
           <label class="switch"><input type="checkbox" id="fBitPerfect"><span></span></label>
         </div>
         <p class="help" id="fBitPerfectInfo"></p>
@@ -1709,7 +1889,7 @@
         </div>
         </div>
         <button class="row auto-row" id="fAutoHelp" type="button" style="width:100%;text-align:left">
-          <div class="lbl">Android Auto<small>Play your downloaded music in the car. Tap for the one-time setup.</small></div>
+          <div class="lbl">Android Auto<small>Tap for the one-time setup.</small></div>
           <svg class="i" style="flex:none;color:var(--dim)"><use href="#i-chev"/></svg>
         </button>
     </div>
@@ -1718,7 +1898,7 @@
     <div class="sec-title">Downloads</div>
     <div class="card">
       <div class="row" id="offlineRow">
-        <div class="lbl">Offline mode<small class="keep">Stops downloading, sharing and looking things up online, so Rover just plays the music you already have. Good for a slow connection, or when you don't want any more downloads for now. Anything waiting carries on when you turn it off.</small></div>
+        <div class="lbl">Offline mode<small class="keep">Pauses downloads, sharing and online lookups. Queued downloads resume when you turn it off.</small></div>
         <label class="switch"><input type="checkbox" id="offlineOn"><span></span></label>
       </div>
     </div>
@@ -1731,13 +1911,13 @@
     </div>
     <div class="card">
       <div class="row" id="fSchedRow" style="padding-top:0">
-        <div class="lbl">Download schedule <span class="opt">OPTIONAL</span><small>Only download during the hours you choose, e.g. overnight. Anything you start at other times waits until then.</small></div>
+        <div class="lbl">Download schedule <span class="opt">OPTIONAL</span><small>Only download during set hours, e.g. overnight.</small></div>
         <label class="switch"><input type="checkbox" id="fSched"><span></span></label>
       </div>
       <div class="sched-times hidden" id="fSchedTimes"><select id="fSchedFrom" aria-label="From"></select><span class="muted">to</span><select id="fSchedTo" aria-label="Until"></select></div>
       <p class="help hidden" id="fSchedHelp" style="margin-top:8px"></p>
       <div class="row app-only" id="fWifiRow">
-        <div class="lbl">Wi-Fi only<small>Never download on mobile data. Downloads pause when you leave Wi-Fi and carry on when you're back.</small></div>
+        <div class="lbl">Wi-Fi only<small>Pause downloads on mobile data.</small></div>
         <label class="switch"><input type="checkbox" id="fWifi"><span></span></label>
       </div>
       <div class="field">
@@ -1756,10 +1936,10 @@
         <input type="range" id="fTries" min="1" max="10" step="1">
       </div>
       <div class="row">
-        <div class="lbl">Automatic retry<small>A song that isn't found or doesn't start goes to the back of the line and is tried again 5 minutes later.</small></div>
+        <div class="lbl">Automatic retry<small>Songs that fail are retried after 5 minutes.</small></div>
       </div>
       <div class="row">
-        <div class="lbl">Second try: flexible search<small>If that fails too, try once more 15 minutes later, loosening the bottom of this list first.</small></div>
+        <div class="lbl">Second try: flexible search<small>Then once more after 15 minutes, loosening the bottom of this list first.</small></div>
         <label class="switch"><input type="checkbox" id="fAutoFlex"><span></span></label>
       </div>
       <div id="sFlexWrap" class="hidden" style="padding:4px 0 10px">
@@ -1797,7 +1977,7 @@
       </div>
       <div class="field">
         <div class="row" style="padding:0">
-          <div class="lbl">Retry download at a set quality<small>When you retry a song because the quality isn't good enough, use this quality straight away instead of asking.</small></div>
+          <div class="lbl">Retry download at a set quality<small>Use this quality for retries without asking.</small></div>
           <label class="switch"><input type="checkbox" id="fRedoDef"><span></span></label>
         </div>
         <div id="fRedoMore" class="hidden" style="margin-top:12px"><div id="fRedoPick"></div></div>
@@ -1806,7 +1986,7 @@
         <label>Allowed formats</label>
         <div class="chips" id="fFormats"></div>
         <div class="row" style="padding:14px 0 0">
-          <div class="lbl">Prefer some formats over others<small>Rover tries every source of your first format before the next one, e.g. WAV, then FLAC. Your quality rules still apply.</small></div>
+          <div class="lbl">Prefer some formats over others<small>Try every source of your first format before the next, e.g. all WAV, then FLAC.</small></div>
           <label class="switch"><input type="checkbox" id="fFmtPri"><span></span></label>
         </div>
         <div id="fFmtWrap" class="hidden" style="margin-top:10px">
@@ -1817,7 +1997,7 @@
       <div class="field">
         <label>Highest lossless quality</label>
         <div class="seg" id="fHires"></div>
-        <p class="help">Hi-res files are much bigger (up to 100 MB+ per song).</p>
+        <p class="help">Hi-res files can be 100 MB+ per song.</p>
       </div>
       <div class="field">
         <label>Length must match Spotify within <span class="range-val" id="fTolV"></span></label>
@@ -1840,19 +2020,19 @@
     <div class="sec-title">Sharing</div>
     <div class="card">
       <div class="row" style="padding-top:0;padding-bottom:0">
-        <div class="lbl">Share my downloads<small>Some Soulseek users only upload to people who share. Uses your upload data.</small></div>
+        <div class="lbl">Share my downloads<small>Some Soulseek users only upload to people who share.</small></div>
         <label class="switch"><input type="checkbox" id="fShare"><span></span></label>
       </div>
       <div id="fShareMore" class="hidden">
         <div class="row" style="padding-bottom:0">
-          <div class="lbl">Only share on Wi-Fi<small>Sharing pauses on mobile data and starts again when you're back on Wi-Fi.</small></div>
+          <div class="lbl">Only share on Wi-Fi<small>Pause sharing on mobile data.</small></div>
           <label class="switch"><input type="checkbox" id="fShareWifi"><span></span></label>
         </div>
         <div class="field" style="margin:14px 0 0">
           <label>Shared folders</label>
           <div class="share-dirs" id="fShareDirs"></div>
           <button class="btn sm share-add" id="fShareAdd">+ Add folder</button>
-          <p class="help" style="margin-bottom:0">Only these folders are shared, including the folders inside them. Your download folder is shared by default.</p>
+          <p class="help" style="margin-bottom:0">These folders and their subfolders are shared. Your download folder is shared by default.</p>
         </div>
       </div>
     </div>
@@ -1868,7 +2048,7 @@
       <div class="field"><label>Soulseek username</label><input type="text" id="fUser" autocomplete="off" spellcheck="false"></div>
       <div class="field" style="margin-bottom:0">
         <label>Soulseek password</label><input type="password" id="fPass" autocomplete="new-password">
-        <p class="help">If the username is new, Soulseek creates the account the first time you connect.</p>
+        <p class="help">A new username creates an account on first connect.</p>
       </div>
     </div>
     </div>
@@ -1878,7 +2058,7 @@
       <div class="field" id="fDirWrap">
         <label>Music folder</label>
         <button class="pick" id="fDirPick"><svg class="i"><use href="#i-folder"/></svg><span class="grow" id="fDirLbl"></span><span class="muted small">Change</span></button>
-        <p class="help" style="margin-bottom:0">Where Rover saves your music.</p>
+        
       </div>
       <div class="field" id="fStoreWrap" style="margin-bottom:0">
       <div class="store-top"><b id="fStoreUsed">…</b><span id="fStoreSongs"></span></div>
@@ -1903,10 +2083,10 @@
     <div class="sec-title">App</div>
     <div class="card">
       <div class="field" id="fDedupeWrap"><button class="btn block" id="dedupeBtn">Remove duplicate copies</button>
-      <p class="help" style="text-align:center;margin-bottom:0">Older versions made copies for playlist folders. Rover cleans these up by itself; tap to check now.</p></div>
+      <p class="help" style="text-align:center;margin-bottom:0">Removes copies made by older versions. This normally happens automatically.</p></div>
       <div class="field" id="fLogoutWrap"><button class="btn block" id="logoutBtn">Log out of Spotify</button></div>
       <div class="field" id="fQuitWrap" style="margin-bottom:0"><button class="btn block danger" id="quitBtn">Quit Rover</button>
-      <p class="help" style="text-align:center">Quitting stops downloads and closes Rover.</p></div>
+      <p class="help" style="text-align:center">Stops downloads and closes Rover.</p></div>
     </div>
     </div>
     <div class="sticky-bottom off" id="saveBar"><div><button class="btn primary block" id="saveBtn">Save settings</button></div></div>
@@ -1985,7 +2165,7 @@
     <button class="q-grab" id="fpQClose" aria-label="Close the queue"></button>
     <h3><span>Queue</span><button class="q-chip" id="fpQShuffle">Shuffle</button><button class="q-chip red" id="fpQClear">Clear</button></h3>
     <div class="scroll"><div id="fpQNow"></div><ul class="list" id="fpQList"></ul></div>
-    <p class="q-foot">Your library always carries on after this song<br>Drag ☰ to reorder · swipe a song left to remove</p>
+    <p class="q-foot">Drag ☰ to reorder · swipe a song left to remove</p>
   </div>
 </div>
 
@@ -2006,7 +2186,7 @@
   <div class="grab"></div>
   <div class="sheet-head"><img id="shImg" alt=""><div style="min-width:0"><h3 id="shName"></h3><div class="muted small" id="shSub"></div></div></div>
   <div class="row">
-    <div class="lbl">Test search<small>Find sources without downloading. If you like the results, download them straight away with no second search.</small></div>
+    <div class="lbl">Test search<small>Find sources without downloading. Download the results with no second search.</small></div>
     <label class="switch"><input type="checkbox" id="shDry"><span></span></label>
   </div>
   <div style="height:14px"></div>
@@ -2034,10 +2214,19 @@
   <div class="menu" id="acMenu"></div>
 </div>
 
+<!-- change a song's cover -->
+<div class="sheet" id="coverSheet">
+  <div class="grab"></div>
+  <div class="sheet-head"><img id="cvNow" alt=""><div style="min-width:0"><h3>Change cover</h3><div class="muted small" id="cvSub"></div></div></div>
+  <div class="scroll" id="cvBody"></div>
+  <input type="file" id="cvFile" accept="image/*" class="hidden">
+</div>
+
 <!-- choose a playlist / pick songs -->
 <div class="sheet" id="pickSheet">
   <div class="grab"></div>
   <h3 class="title" id="pkTitle"></h3>
+  <div class="pk-sugg" id="pkSugg"></div>
   <div class="search" id="pkSearchWrap" style="margin-bottom:8px"><svg class="i"><use href="#i-search"/></svg><input id="pkQ" placeholder="Search" autocomplete="off"></div>
   <div class="scroll"><ul class="list pl-lay" id="pkList"></ul></div>
 </div>
@@ -2071,7 +2260,7 @@
   <div class="grab"></div>
   <div class="auto-hero"><svg viewBox="0 0 64 40" aria-hidden="true"><rect x="2" y="4" width="60" height="32" rx="6" fill="none" stroke="currentColor" stroke-width="2.5"/><rect x="10" y="11" width="13" height="13" rx="2" fill="currentColor" opacity=".9"/><path d="M28 13h22M28 19h16M28 27h28" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></div>
   <h3 class="title" style="text-align:center">Rover works with Android Auto</h3>
-  <p class="share-q" style="text-align:center">Play your downloaded music in the car: browse your playlists, albums and artists, with full-screen controls. In the car Rover is an offline player only; downloading stays on your phone.</p>
+  <p class="share-q" style="text-align:center">Browse and play your downloaded music in the car. Downloading only happens on your phone.</p>
   <div class="auto-steps">
     <b>One-time setup</b> (Rover isn't from the Play Store, so Android Auto hides it until you allow it):
     <ol>
@@ -2181,16 +2370,19 @@ function markAdvanced() {
 const SET_KW = {
   themePick: "colour color dark light look style skin planet orbit mono sunset ocean aurora background",
   playerStyle: "full screen now playing layout look design player pills split cinema console stack sheet",
+  pageStyle: "playlist album page layout look design header cover banner compact immersive side by side",
   listStyle: "rows songs list look spacing tiles plain airy",
   textSize: "font big small bigger larger zoom accessibility read text size",
   textBold: "font weight thick thin bold heavy light text",
   showSizes: "file size megabytes mb gb space label hide",
+  sugOnSw: "suggestions recommended recommendations similar songs playlist discover add",
   statsOn: "stats statistics listening history wrapped top most played count track",
   statsOpen: "stats statistics listening history wrapped top songs artists albums playlists time minutes",
   glass: "panel transparency transparent glass see through opacity blur frosted liquid ios solid background",
   fTagNum: "badge label bitrate sample rate tag number kbps khz bit depth",
   showBadges: "badge label tag quality format flac mp3 library",
   lyricsOn: "words karaoke text sing lyric lrc lrclib",
+  autoplayOn: "autoplay auto play keep playing continue carry on queue library after song ends stop radio",
   lyrTimeOn: "lyrics timed timing sync synced untimed live version length out of time karaoke",
   lyrDlOn: "lyrics save download with songs where possible offline lrc file keep lrclib",
   titleScrollOn: "marquee carousel scroll name long title moving text",
@@ -2304,18 +2496,22 @@ function setUnforce() { for (const el of setForced) el.classList.add("adv"); set
 function setForce(el) {   // show something Simplify settings is hiding (until the search is cleared)
   for (let e = el; e && e.id !== "v-settings"; e = e.parentElement) if (e.classList.contains("adv")) { e.classList.remove("adv"); setForced.push(e); }
 }
+// choices that are just a state, not something you'd search for: "Off", "On", "Any", "None"…
+const SET_STATES = /^(off|on|any|none|auto|default|yes|no|same as above|normal|required)$/i;
 function setOptions(g) {   // the choices inside a setting (Theme → Orbit, Dark, Mars…), read fresh because they're drawn by code
   const out = [];
   for (const e of g.els) for (const box of e.querySelectorAll(".theme-pick, .chips, .seg")) {
     if (!box.id) continue;
-    for (const b of box.querySelectorAll("button")) { const t = b.textContent.trim(); if (t && t.length < 30) out.push({box: box.id, text: t}); }
+    for (const b of box.querySelectorAll("button")) { const t = b.textContent.trim(); if (t && t.length < 30 && !SET_STATES.test(t)) out.push({box: box.id, text: t}); }
   }
   return out;
 }
 function setFind(q) {
   const toks = setNorm(q).split(" ").filter(t => t && !SET_STOP.has(t));
   if (!toks.length) return null;
-  const ix = setIndex(), out = [], secs = [], opts = [];
+  const ix0 = setIndex(), out = [], secs = [], opts = [];
+  // settings switched off by another setting (e.g. lyrics options while Synced lyrics is off) aren't offered
+  const ix = {secs: ix0.secs, groups: ix0.groups.filter(g => !g.els[0].matches(".hidden, body:not(.lyr-on) .lyr-sub"))};
   for (const g of ix.groups) for (const o of setOptions(g)) {   // a choice whose own name matches: e.g. "dark" → Appearance › Theme › Dark
     const w = setNorm(o.text).split(" "); let sc = 0;
     for (const t of toks) { const v = setTokScore(t, w); if (!v) { sc = 0; break; } sc += v + 1; }
@@ -2455,6 +2651,12 @@ function applyLook() {
   if (document.getElementById("statsOn")) { $("statsOn").checked = stOn; $("statsOn").onchange = () => { try { localStorage.setItem("statsOn", $("statsOn").checked ? "1" : "0"); } catch {} applyLook(); }; }
   if (document.getElementById("titleScrollOn")) { $("titleScrollOn").checked = titleScroll(); $("titleScrollOn").onchange = () => { try { localStorage.setItem("titleScroll", $("titleScrollOn").checked ? "1" : "0"); } catch {} fitTitle(); fitFrom(); }; }
   if (typeof fitTitle === "function" && document.getElementById("fpTitle")._name) setTimeout(fitTitle);
+  if (document.getElementById("sugOnSw")) { $("sugOnSw").checked = sugOn(); $("sugOnSw").onchange = () => { try { localStorage.setItem("sugOn", $("sugOnSw").checked ? "1" : "0"); } catch {} SUG.name = ""; }; }
+  if (document.getElementById("autoplayOn")) { $("autoplayOn").checked = autoplayOn(); $("autoplayOn").onchange = () => {
+    try { localStorage.setItem("autoplay", $("autoplayOn").checked ? "1" : "0"); } catch {}
+    if (!$("autoplayOn").checked && player.autoAt > player.i) { player.queue = player.queue.slice(0, player.autoAt); player.autoAt = -1; }   // drop what autoplay had lined up
+    else topUp();
+  }; }
   if (document.getElementById("lyrTimeOn")) { $("lyrTimeOn").checked = lyrTimed(); $("lyrTimeOn").onchange = () => { try { localStorage.setItem("lyrTime", $("lyrTimeOn").checked ? "1" : "0"); } catch {} if (LY.file) lyrApply(); }; }
   if (document.getElementById("lyrDlOn") && !$("lyrDlOn")._w) {
     $("lyrDlOn")._w = 1; $("lyrDlOn").checked = true;
@@ -2465,6 +2667,7 @@ function applyLook() {
   if (lyr && !wasLyr && typeof player !== "undefined" && player.file) setTimeout(() => loadLyrics(player.file));
   for (const [k] of FPV) document.body.classList.toggle("fpv-" + k, fpv === k);
   if (document.getElementById("playerStyle")) chipsOne($("playerStyle"), FPV, fpv, v => { try { localStorage.setItem("playerStyle", v); } catch {} applyLook(); });
+  if (document.getElementById("pageStyle")) chipsOne($("pageStyle"), PGS, pageStyle(), v => { try { localStorage.setItem("pageStyle", v); } catch {} pageHeads(); });
   let ls = "a"; try { ls = localStorage.getItem("listStyle") || "a"; } catch {}
   for (const k of ["a", "b", "c"]) document.body.classList.toggle("list-" + k, ls === k);
   if (document.getElementById("listStyle")) seg($("listStyle"), [["a", "Plain"], ["b", "Airy"], ["c", "Tiles"]], ls, v => { try { localStorage.setItem("listStyle", v); } catch {} applyLook(); });
@@ -2569,7 +2772,8 @@ function setTint(src, forView) {
 }
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ico = (n, st = "") => `<svg class="i" style="${st}"><use href="#i-${n}"/></svg>`;
-const artUrl = f => "/art?f=" + encodeURIComponent(f);
+const ART_V = {};   // a cover you changed: a new address so the old picture isn't shown from memory
+const artUrl = f => "/art?f=" + encodeURIComponent(f) + (ART_V[f] ? "&v=" + ART_V[f] : "");
 const artistUrl = (name, id) => "/artist-art?name=" + encodeURIComponent(name || "") + (id ? "&id=" + encodeURIComponent(id) : "");
 const imgOr = (src, cls = "art") => `<img src="${esc(src)}" loading="lazy" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'${cls}',innerHTML:'♪'}))">`;
 const LOSSLESS = ["flac","alac","wav","aiff","aif","ape","wv"];
@@ -2722,11 +2926,19 @@ function show(v) {
   $("title").querySelector(".dot").classList.toggle("hidden", ["settings", "stats", "plview", "artist", "lalbum", "sartist", "salbum", "liked", "ppv"].includes(v));
   window.scrollTo(0, 0);
   if (v === "settings") loadSettings();
+  if (v !== "settings" && v !== "stats" && ALBUM_RETRY) {   // back from changing settings for an album that was waiting: look again
+    const id = ALBUM_RETRY; ALBUM_RETRY = null;
+    if (jobFor(id)) { albumChoice(id, "retry"); if (v !== "job") { curJob = id; setTimeout(() => show("job"), 0); } }
+  }
   if (v === "stats") { statSave(true); if (!lib) loadLibrary(); renderStats(); }
   if (v === "playlists") { if (!playlists) loadPlaylists(); else { renderGrid(); refreshSavedCounts(); } renderBanners(); }
   if (v === "albums") { renderBanners(); if (!$("albumQ").value.trim()) loadForYou(); }   // no keyboard popping up over For you
-  if (v === "library") loadLibrary();
-  if (v === "plview") renderPlaylistView();
+  if (v === "library") {
+    // plays since you were last here go into the order now, in the same frame the page appears (redrawn only if it changed)
+    if (lib && libOrderChanged()) { LIB_RESORT = true; renderLibrary(); }
+    fitPager(); loadLibrary();   // sized straight away from what's already there (it used to stay 0 tall, blank, until the library reloaded)
+  }
+  if (v === "plview") renderPlaylistView({open: true});
   if (v === "artist") renderArtist();
   if (v === "liked") loadLiked();
   if (v === "job") { liveOpen = false; $("jTracks").innerHTML = ""; renderJob(); }
@@ -2737,7 +2949,8 @@ $("backBtn").onclick = () => {
   if (view === "settings") { view = null; route(); if (!view || TABS.includes(view)) show(TABS.includes(prevView) ? prevView : tab); }
   else if (view === "plview" || view === "artist" || view === "lalbum") {   // back to where you came from (Search, say), not always Library
     const o = subOrigin; subOrigin = null;
-    show(o ? o.view : "library"); if (o) setTimeout(() => scrollTo(0, o.y), 0);
+    show(o ? o.view : "library");
+    if (o) { scrollTo(0, o.y); setTimeout(() => scrollTo(0, o.y), 0); }   // back where you were, in the same frame (no blank page, then a jump)
   }
   else if (view === "stats") { show("settings"); }
   else if (view === "sartist" || view === "salbum") { sBack(); }
@@ -2796,9 +3009,17 @@ async function poll() {
 }
 
 /* ---------- sheets ---------- */
-function openSheet(id) { closeSheets(); $("scrim").classList.add("on"); $(id).classList.add("on"); }
+function openSheet(id) { closeSheets(); $("scrim").classList.add("on"); $(id).classList.add("on"); if (id === "pickSheet" && !openSheet.keepSugg) $("pkSugg").innerHTML = ""; }
 function closeSheets() { $("scrim").classList.remove("on"); for (const s of document.querySelectorAll(".sheet.on")) s.classList.remove("on"); }
 $("scrim").onclick = closeSheets;
+// whatever is open on top (a sheet, the full-screen player, a question, a menu): only it scrolls, never the page behind
+(() => {
+  const tops = ["scrim", "fp", "ask", "ddScrim"].map(id => document.getElementById(id)).filter(Boolean);
+  const sync = () => document.documentElement.classList.toggle("sheet-lock", tops.some(e => e.classList.contains("on")));
+  const mo = new MutationObserver(sync);
+  for (const e of tops) mo.observe(e, {attributes: true, attributeFilter: ["class"]});
+  sync();
+})();
 
 /* ---------- Spotify playlists ---------- */
 // Spotify offline, or it wants a fresh login: say so where the list would be, but never lock you out.
@@ -3559,6 +3780,14 @@ function renderJob() {
     : state.client && state.client.state === "connecting" ? state.client.note || "" : "";
   $("jClientErr").textContent = err || note; $("jClientErr").classList.toggle("note", !err && !!note);
   $("jClientErr").classList.toggle("hidden", !((err || note) && active));
+  // albums: one person for the whole album, or a question when no one has every song
+  const ask = j.ask, src = j.album_src;
+  $("jAsk").innerHTML = ask ? `<div class="ask-card"><b>No one has the whole album</b>
+      <p>${ask.have ? `The closest is ${ask.have} of ${ask.of} songs from one person (${esc(ask.user)}).` : "Rover couldn't find one person with these songs at your quality settings."} What would you like to do?</p>
+      <div class="acts">${ask.have ? `<button class="pri" data-ac="best">Get ${ask.have} from them, search for the rest one by one</button>` : ""}
+      <button class="${ask.have ? "" : "pri"}" data-ac="single">Search for each song one by one</button>
+      <button data-ac="settings">Change quality settings, then look again</button></div></div>`
+    : src && active ? `<p class="album-src">${esc(src)}</p>` : "";
 
   // live activity: collapsed by default
   const now = j.tracks.filter(t => ACTIVE.includes(t.state));
@@ -3640,7 +3869,7 @@ function renderJob() {
 
 /* ---------- retry and flexible search ---------- */
 const FLEX_NAMES = {artist: "Artist name", title: "Exact title", format: "File type", quality: "Audio quality", length: "Song length", speed: "Download speed"};
-const FLEX_DEFAULT = ["artist", "title", "format", "quality", "length", "speed"];
+const FLEX_DEFAULT = ["artist", "length", "title", "format", "quality", "speed"];
 const rankOrder = ul => [...ul.children].map(li => li.dataset.k);
 function renderRank(ul, order, names = ul._names || FLEX_NAMES) {
   ul._names = names;   // remembered, so dragging redraws with the right labels
@@ -3720,9 +3949,14 @@ bindRank($("sFlexList"), () => { if (view === "settings") checkDirty(); });
 bindRank($("fFmtList"), () => { if (view === "settings") checkDirty(); });
 
 /* ---------- library ---------- */
+let LIB_SIG = "";
 async function loadLibrary() {
-  try { lib = await api("/api/library"); } catch (e) { toast("Couldn't load your library"); return; }
-  renderLibrary();
+  const had = !!lib;   // something set lib = null to ask for a redraw
+  let r; try { r = await api("/api/library"); } catch (e) { toast("Couldn't load your library"); return; }
+  const sig = JSON.stringify(r), changed = sig !== LIB_SIG;
+  lib = r; LIB_SIG = sig;
+  if (changed || !had || view !== "library") renderLibrary();   // nothing changed: the lists (and their pictures) stay as they are
+  if (changed) { for (const n of PV_FILES.keys()) PV_STALE.add(n); pvPrefetchAll(); }
 }
 const LIB_PAGES = ["playlists", "songs", "albums", "artists"];
 const libIdx = () => LIB_PAGES.indexOf(libMode);
@@ -3757,6 +3991,9 @@ function liftOthers(on) {
   pages.forEach((p, n) => { p.style.transform = n !== libIdx() && off ? `translateY(${off}px)` : ""; });
   return off;
 }
+// each library tab keeps its own search: searching Artists doesn't filter Songs
+const LIBQ = {playlists: "", songs: "", albums: "", artists: ""};
+const libQ = m => (LIBQ[m || libMode] || "").trim().toLowerCase();
 function setLibMode(m, fromPos, fling) {
   if (!LIB_PAGES.includes(m)) return;
   const from = fromPos ?? libIdx(), to = LIB_PAGES.indexOf(m);
@@ -3764,6 +4001,7 @@ function setLibMode(m, fromPos, fling) {
   const prev = libMode;
   libMode = m; try { localStorage.setItem("libMode", m); } catch {}
   $("libQ").placeholder = {songs: "Search artists and songs", albums: "Search albums and artists", artists: "Search artists", playlists: "Search playlists"}[m];
+  if ($("libQ").value !== LIBQ[m]) $("libQ").value = LIBQ[m];   // this tab's own search
   // quick and smooth: the further it has to go the longer, a fast flick finishes faster
   const dist = Math.abs(to - from) * pagerW();
   let dur = Math.max(160, Math.min(300, 140 + dist / pagerW() * 140));
@@ -3822,7 +4060,7 @@ function setLibMode(m, fromPos, fling) {
 })();
 for (const b of $("libSeg").querySelectorAll("button")) b.onclick = () => setLibMode(b.dataset.v);
 requestAnimationFrame(() => placePager(libIdx(), 0));   // the page you were on last time
-$("libQ").addEventListener("input", () => { libLimit = 200; renderLibrary(); });
+$("libQ").addEventListener("input", () => { LIBQ[libMode] = $("libQ").value; libLimit = 200; renderLibrary(); });
 // sorting in the library: each page has its own choices; one of them is your default (kept on this phone),
 // any other choice lasts until the app is closed
 const SORTS = {az: "A–Z", fav: "Favourites", new: "Newest", size: "File size", kbps: "Bitrate", khz: "Sample rate"};
@@ -3853,7 +4091,7 @@ function openSort(kind) {
     const k = items[+b.dataset.n][0];
     if (e.target.closest("[data-def]")) { const d = sortDefaults(); d[kind] = k; try { localStorage.setItem("sortDefaults", JSON.stringify(d)); } catch {} toast(`${set.opts[k]} is now the default`); }
     sortNow[kind] = k; if (kind === "songs") libSort = k;
-    close(); showSortBtns(); renderLibrary();
+    close(); showSortBtns(); LIB_RESORT = true; renderLibrary(); LIB_RESORT = false;
   };
   $("ddScrim").classList.add("on"); requestAnimationFrame(() => menu.classList.add("on"));
 }
@@ -3864,11 +4102,11 @@ $("plSort").onclick = () => openSort("playlists");
 showSortBtns();
 const TIER_RANK = {hires: 3, lossless: 2, high: 1, low: 0};
 $("libMore").onclick = () => { libLimit += 300; renderLibrary(); };
-$("libShuffle").onclick = () => { const s = filteredSongs(); if (s.length) shufflePlay(s.map(x => x.file), "Your library", {library: !$("libQ").value.trim()}); };
+$("libShuffle").onclick = () => { const s = filteredSongs(); if (s.length) shufflePlay(s.map(x => x.file), "Your library", {library: !libQ("songs")}); };
 
 function matches(s, q) { return !q || (s.artist + " " + s.title).toLowerCase().includes(q); }
 function filteredSongs() {
-  const q = $("libQ").value.trim().toLowerCase();
+  const q = libQ("songs");
   return sortSongs((lib ? lib.songs : []).filter(x => matches(x, q)));
 }
 // the whole library in the Songs tab's order: what plays after a song when nothing else is queued
@@ -3930,7 +4168,7 @@ async function loadStorage() {
     $("fStoreBarOther").style.width = (other / st.disk * 100).toFixed(2) + "%";
     $("fStoreFree").textContent = gb(st.free);
   }
-  $("fStoreWhere").textContent = `In ${st.folder}. Songs in more than one playlist are only counted once, because they're only stored once.`;
+  $("fStoreWhere").textContent = "";
 }
 function songRow(s, i) {
   const ll = LOSSLESS.includes(s.ext);
@@ -3940,9 +4178,9 @@ function songRow(s, i) {
     ${qtag(s.q || (ll ? "lossless" : "low"), s.fmt || s.ext.toUpperCase(), listNum(s, ll))}
     <button class="more" data-more="${i}" aria-label="More">${ico("more")}</button></li>`;
 }
-function renderLibrary() {
+function renderLibrary() { try { renderLibrary0(); } finally { LIB_RESORT = false; } }
+function renderLibrary0() {
   if (!lib) return;
-  const q = $("libQ").value.trim().toLowerCase();
   $("libQ").placeholder = {songs: "Search artists and songs", albums: "Search albums and artists", artists: "Search artists", playlists: "Search playlists"}[libMode];
   // every page is drawn, so the next one is already there while you swipe
   {
@@ -3959,7 +4197,7 @@ function renderLibrary() {
   }
   {
     const empty = $("abEmpty");
-    const all = albumList(), al = all.filter(x => !q || x.name.toLowerCase().includes(q) || x.artist.toLowerCase().includes(q));
+    const q = libQ("albums"), all = q ? albumList() : freezeOrder("al", albumList(), x => x.key), al = all.filter(x => !q || x.name.toLowerCase().includes(q) || x.artist.toLowerCase().includes(q));
     $("abCount").textContent = `${al.length} album${al.length === 1 ? "" : "s"}`;
     $("abGrid").innerHTML = al.map((x, n) => `<li class="row-i" data-ab="${n}">
       <div class="art">${ico("note")}<img class="pc" src="${esc(artUrl(x.songs[0].file))}" alt="" loading="lazy" onerror="this.remove()"></div>
@@ -3973,7 +4211,7 @@ function renderLibrary() {
   }
   {
     const empty = $("arEmpty");
-    const a = artistList().filter(x => !q || x.name.toLowerCase().includes(q));
+    const q = libQ("artists"), a = (q ? artistList() : freezeOrder("ar", artistList(), x => x.name)).filter(x => !q || x.name.toLowerCase().includes(q));
     $("arCount").textContent = `${a.length} artist${a.length === 1 ? "" : "s"}`;
     $("arList").innerHTML = a.map(x => `<li class="row-i" data-ar="${esc(x.name)}">
       <div class="avatar">${esc(x.name[0].toUpperCase())}<img src="${esc(artistUrl(x.name, x.id))}" loading="lazy" alt="" style="position:absolute;inset:0" onerror="this.remove()"></div>
@@ -3984,7 +4222,8 @@ function renderLibrary() {
   }
   {
     const empty = $("plEmpty");
-    const p = sortPlaylists(lib.playlists.filter(x => !isFavPl(x.name) && (!q || x.name.toLowerCase().includes(q))));
+    const q = libQ("playlists"), p0 = sortPlaylists(lib.playlists.filter(x => !isFavPl(x.name) && (!q || x.name.toLowerCase().includes(q))));
+    const p = q ? p0 : freezeOrder("pl", p0, x => x.name);
     $("plCount").textContent = `${p.length} playlist${p.length === 1 ? "" : "s"}`;
     $("plList").innerHTML = p.map(x => `<li class="row-i" data-pl="${esc(x.name)}">
       ${plArt(x)}
@@ -4000,7 +4239,8 @@ $("songList").addEventListener("click", e => {
   const m = e.target.closest("[data-more]");
   if (m) { songActions(list[+m.dataset.more], null); return; }
   const li = e.target.closest("li"); if (!li) return;
-  playQueue(list.map(x => x.file), +li.dataset.i, "Your library", {library: true});
+  if (autoplayOn()) playQueue(list.map(x => x.file), +li.dataset.i, "Your library", {library: true});
+  else playQueue([list[+li.dataset.i].file], 0, "Your library", {library: true});   // Autoplay off: just the song you picked
 });
 $("jSchedNow").onclick = async () => { try { await api("/api/schedule_now", {}); toast("Downloading now. The schedule applies again once this is done."); } catch (e) { toast(e.message); } };
 function albumList() {
@@ -4040,6 +4280,11 @@ function isSingle(a) {
 function albumPlays() { try { return JSON.parse(localStorage.getItem("albumPlays") || "{}"); } catch { return {}; } }
 function songPlays() { try { return JSON.parse(localStorage.getItem("songPlays") || "{}"); } catch { return {}; } }
 function notePlayed(file) {
+  notePlayed0(file);
+  // the Library's lists take their new order now, while they're out of sight (never while you're looking at them)
+  if (lib && view !== "library" && libOrderChanged()) { LIB_RESORT = true; renderLibrary(); }
+}
+function notePlayed0(file) {
   try { const sp = songPlays(); sp[file] = (sp[file] || 0) + 1; localStorage.setItem("songPlays", JSON.stringify(sp)); } catch {}
   // the playlist it's playing from: when you last listened, and how many songs you've played from it
   if (lib && player.from && lib.playlists.some(x => x.name === player.from)) {
@@ -4068,28 +4313,48 @@ function fmtDate(d) {
   return day ? `${day} ${mon} ${y}` : `${mon} ${y}`;
 }
 function openLocalAlbum(a) {
-  curAlbum = a; show("lalbum");
+  curAlbum = a; a._shuf = false; show("lalbum");
   $("laImg").src = artUrl(a.songs[0].file); $("laImg").onerror = () => { $("laImg").src = BLANK; };
   $("laName").textContent = a.name;
   $("laInfo").textContent = `${a.artist}${a.date ? " · " + fmtDate(a.date) : ""} · ${a.songs.length} song${a.songs.length === 1 ? "" : "s"} downloaded`;
   $("laList").innerHTML = a.songs.map(songRow).join(""); $("laList")._songs = a.songs;
   $("laMissing").innerHTML = "";
+  a._have = a.songs.length; a._of = 0; a._miss = 0; a._year = a.date ? String(a.date).slice(0, 4) : "";
+  pageHead("al");
   checkAlbum(a);
 }
-// look the album up on Spotify: show which songs are missing and offer to download just those
+// look the album up on Spotify: show which songs are missing and offer to download just those.
+// The answer is kept, so opening the album again draws it complete straight away (and only changes if Spotify's did)
+function albumChk(key, r) {
+  let m; try { m = JSON.parse(localStorage.getItem("albumChk") || "{}"); } catch { m = {}; }
+  if (r === undefined) return m[key] ? m[key].r : null;
+  m[key] = {t: Date.now(), r};
+  const keys = Object.keys(m).sort((x, y) => m[y].t - m[x].t);   // the 60 albums you opened last
+  for (const k of keys.slice(60)) delete m[k];
+  try { localStorage.setItem("albumChk", JSON.stringify(m)); } catch {}
+}
 async function checkAlbum(a) {
+  const had = a.key ? albumChk(a.key) : null;
+  if (had) albumApply(a, had);
   if (!navigator.onLine || !(state && state.logged_in)) return;
-  $("laMissing").innerHTML = `<p class="help" style="text-align:center">Checking Spotify for the rest of this album…</p>`;
+  if (!had) $("laMissing").innerHTML = `<p class="help" style="text-align:center">Checking Spotify for the rest of this album…</p>`;
   let r; try { r = await api(`/api/album_check?album=${encodeURIComponent(a.name)}&artist=${encodeURIComponent(a.artist)}`); } catch { r = null; }
   if (curAlbum !== a) return;
-  if (!r || !r.found) { $("laMissing").innerHTML = ""; return; }
+  if (!r) { if (!had) $("laMissing").innerHTML = ""; return; }
+  if (had && JSON.stringify(had) === JSON.stringify(r)) return;   // nothing new: the page stays exactly as it is
+  if (a.key) albumChk(a.key, r);
+  albumApply(a, r);
+}
+function albumApply(a, r) {
+  if (!r.found) { $("laMissing").innerHTML = ""; return; }
   // put your songs in the album's real order
   const order = new Map(r.tracks.filter(t => t.file).map((t, i) => [t.file, i]));
   a.songs.sort((x, y) => (order.get(x.file) ?? 999) - (order.get(y.file) ?? 999));
   $("laList").innerHTML = a.songs.map(songRow).join(""); $("laList")._songs = a.songs;
   const missing = r.tracks.map((t, i) => ({...t, n: i + 1})).filter(t => !t.file);
   $("laInfo").textContent = `${a.artist}${a.date ? " · " + fmtDate(a.date) : r.year ? " · " + r.year : ""} · ${r.tracks.length - missing.length} of ${r.tracks.length} songs`;
-  if (!missing.length) { $("laMissing").innerHTML = `<div class="whole">✓ You have the whole album</div>`; return; }
+  a._of = r.tracks.length; a._miss = missing.length; a._year = a._year || (r.year ? String(r.year) : "");
+  if (!missing.length) { $("laMissing").innerHTML = `<div class="whole">✓ You have the whole album</div>`; pageHead("al"); return; }
   const shown = missing.slice(0, 6);
   $("laMissing").innerHTML = `<div class="miss-card">
     <div class="hd"><b>${missing.length} song${missing.length === 1 ? "" : "s"} missing</b><span>from ${r.tracks.length} on Spotify</span></div>
@@ -4102,13 +4367,14 @@ async function checkAlbum(a) {
       state = await api("/api/state"); curJob = "album:" + r.id; show("job");
     } catch (e) { toast(e.status === 409 ? "That album is already downloading" : e.message); }
   };
+  pageHead("al");
 }
 $("laList").addEventListener("click", e => {
   const list = $("laList")._songs || [];
-  const m = e.target.closest("[data-more]"); if (m) { songActions(list[+m.dataset.more], null); return; }
+  const m = e.target.closest("[data-more]"); if (m) { songActions(list[+m.dataset.more], null, {album: list}); return; }
   const li = e.target.closest("li[data-i]"); if (li) playQueue(list.map(x => x.file), +li.dataset.i, curAlbum ? curAlbum.name : "");
 });
-$("laPlay").onclick = () => curAlbum && playQueue(curAlbum.songs.map(x => x.file), 0, curAlbum.name);
+$("laPlay").onclick = () => curAlbum && playList(curAlbum.songs.map(x => x.file), curAlbum.name);
 $("laShuffle").onclick = () => { if (curAlbum) shufflePlay(curAlbum.songs.map(x => x.file), curAlbum.name); };
 function artistList() {
   const m = new Map();
@@ -4122,6 +4388,28 @@ function artistList() {
   return [...m.values()].sort((a, b) =>
     (by === "plays" ? (plays[b.name.toLowerCase()] || 0) - (plays[a.name.toLowerCase()] || 0) : 0) ||
     (by === "count" ? b.songs.length - a.songs.length : 0) || a.name.localeCompare(b.name));
+}
+// While your library is on screen its order never changes under you (a song finishing, a reload): new plays
+// reorder it only while it's out of sight, so coming back shows the new order straight away with no shuffle
+const SHOWN = {}; let LIB_RESORT = true;
+function freezeOrder(kind, arr, key) {
+  if (!LIB_RESORT && view === "library" && SHOWN[kind]) {
+    const byKey = new Map(arr.map(x => [key(x), x]));
+    const out = SHOWN[kind].filter(k => byKey.has(k)), placed = new Set(out);   // what's on screen, same order (minus removed ones)
+    arr.forEach((x, i) => {   // anything new goes where the sort puts it, next to the same neighbour
+      const k = key(x); if (placed.has(k)) return;
+      let j = i - 1; while (j >= 0 && !placed.has(key(arr[j]))) j--;
+      out.splice(j < 0 ? 0 : out.indexOf(key(arr[j])) + 1, 0, k); placed.add(k);
+    });
+    SHOWN[kind] = out;
+    return out.map(k => byKey.get(k));
+  }
+  SHOWN[kind] = arr.map(key); return arr;
+}
+function libOrderChanged() {   // would the lists be in a different order now? (looks only; changes nothing)
+  const same = (a, b) => !!a && a.length === b.length && a.every((x, i) => x === b[i]);
+  return !same(SHOWN.pl, sortPlaylists(lib.playlists.filter(x => !isFavPl(x.name))).map(x => x.name))
+    || !same(SHOWN.al, albumList().map(x => x.key)) || !same(SHOWN.ar, artistList().map(x => x.name));
 }
 function plPlays() { try { return JSON.parse(localStorage.getItem("plPlays") || "{}"); } catch { return {}; } }
 function sortPlaylists(list) {
@@ -4189,7 +4477,7 @@ $("avList").addEventListener("click", e => {
   const li = e.target.closest("li[data-i]"); if (!li) return;
   playQueue(list.map(x => x.file), +li.dataset.i, curArtist);
 });
-$("avPlay").onclick = () => { const l = $("avList")._songs || []; l.length && playQueue(l.map(x => x.file), 0, curArtist); };
+$("avPlay").onclick = () => { const l = $("avList")._songs || []; l.length && playList(l.map(x => x.file), curArtist); };
 $("avShuffle").onclick = () => { const l = $("avList")._songs || []; l.length && shufflePlay(l.map(x => x.file), curArtist); };
 
 // songs downloaded from Spotify's Liked Songs: the same heart picture, and always first in the list
@@ -4253,11 +4541,57 @@ function fitPvBar() {
   if ($("pvPlay").getBoundingClientRect().width < 78) bar.classList.add("c2");
 }
 addEventListener("resize", fitPvBar);
-async function renderPlaylistView() {
+// Opening a playlist: its song list is kept from the last visit (and fetched ahead when you touch it), so the page
+// is drawn whole in the same frame it appears; if it isn't known yet, the page stays blank until it's ready,
+// pictures included, then shows in one go. Nothing on it moves after it appears.
+const PV_FILES = new Map(), PV_STALE = new Set();
+let PV_SHOWN = "", PV_TOK = 0;   // what the page shows now (name + songs), and which opening is the latest
+const pvSig = (name, files) => name + "\n" + files.join("\n");
+const PV_INFLIGHT = new Map();
+function pvFetch(name) {   // one request per playlist at a time
+  if (PV_INFLIGHT.has(name)) return PV_INFLIGHT.get(name);
+  const p = api("/api/playlist?name=" + encodeURIComponent(name)).then(r => { const f = r.files || []; PV_FILES.set(name, f); PV_STALE.delete(name); return f; });
+  PV_INFLIGHT.set(name, p); p.catch(() => {}).finally(() => PV_INFLIGHT.delete(name));
+  return p;
+}
+let PV_PRE = 0;
+function pvPrefetchAll() {   // quietly, one at a time, after the library loads or changes
+  const run = ++PV_PRE, names = (lib ? lib.playlists : []).map(p => p.name).filter(n => !PV_FILES.has(n) || PV_STALE.has(n));
+  const next = () => { if (run !== PV_PRE) return; const n = names.shift(); if (n) pvFetch(n).finally(() => setTimeout(next, 40)); };
+  setTimeout(next, 300);
+}
+const pvKnown = name => PV_FILES.has(name) && !PV_STALE.has(name);
+// fetched the moment you touch a playlist, so it's usually ready before the tap even finishes
+document.addEventListener("pointerdown", e => { const li = e.target.closest("[data-pl]"); if (li) pvFetch(li.dataset.pl); }, true);
+const imgsPending = root => [...root.querySelectorAll("img")].some(i => { const r = i.getBoundingClientRect(); return !i.complete && r.width && r.top < innerHeight && r.bottom > 0; });
+const imgsReady = (root, ms) => Promise.race([   // the pictures you'll see first (not the whole list)
+  Promise.all([...root.querySelectorAll("img")].filter(i => { const r = i.getBoundingClientRect(); return r.width && r.top < innerHeight && r.bottom > 0; })
+    .map(i => i.complete ? 0 : new Promise(r => { i.addEventListener("load", r, {once: true}); i.addEventListener("error", r, {once: true}); }))),
+  new Promise(r => setTimeout(r, ms))]);
+// open: true when the page is just appearing (show), force: redraw even if the songs are the same (e.g. a new photo)
+async function renderPlaylistView(o = {}) {
+  const tok = ++PV_TOK, name = curPl, sec = $("v-plview");
+  const had = pvKnown(name) ? PV_FILES.get(name) : null, inLib = () => lib && lib.playlists.some(p => p.name === name);
+  const showing = PV_SHOWN.startsWith(name + "\n") && !sec.classList.contains("pv-wait");
+  if (had && inLib()) {   // everything's here: drawn whole, in the same frame the page appears
+    if (o.open || o.force || PV_SHOWN !== pvSig(name, had)) await pvPaint(had);
+    if (o.open && imgsPending(sec)) {   // its pictures aren't loaded yet: a moment's wait, so it shows complete
+      sec.classList.add("pv-wait"); await imgsReady(sec, 150); if (tok === PV_TOK) sec.classList.remove("pv-wait");
+    } else sec.classList.remove("pv-wait");
+  } else if (!showing) sec.classList.add("pv-wait");   // first visit: blank (never the last playlist) until it's ready
+  let files; try { files = await pvFetch(name); } catch { files = had || PV_FILES.get(name) || []; }
+  if (!inLib()) { try { lib = await api("/api/library"); } catch {} }
+  if (tok !== PV_TOK) return;   // another playlist was opened meanwhile: that one takes over
+  if (curPl !== name || view !== "plview") { sec.classList.remove("pv-wait"); return; }
+  if (PV_SHOWN !== pvSig(name, files) || (o.force && !had)) await pvPaint(files);   // redrawn only if the songs changed
+  if (sec.classList.contains("pv-wait")) { await imgsReady(sec, 300); if (tok === PV_TOK) sec.classList.remove("pv-wait"); }
+}
+async function pvPaint(files) {
   $("pvName").textContent = curPl;
-  try { pvFiles = (await api("/api/playlist?name=" + encodeURIComponent(curPl))).files; } catch { pvFiles = []; }
+  pvFiles = files;
   if (!lib) { try { lib = await api("/api/library"); } catch {} }
   if (!lib.playlists.some(p => p.name === curPl)) { try { lib = await api("/api/library"); } catch {} }
+  PV_SHOWN = pvSig(curPl, files);
   const byFile = Object.fromEntries((lib ? lib.songs : []).map(s => [s.file, s]));
   const byName = Object.fromEntries((lib ? lib.songs : []).map(s => [baseName(s.file), s]));
   const songs = pvFiles.map(f => {
@@ -4281,6 +4615,8 @@ async function renderPlaylistView() {
   fitPvBar();
   $("pvList").innerHTML = songs.map(songRow).join("");
   $("pvEmpty").classList.toggle("hidden", songs.length > 0);
+  pageHead("pl");
+  pvFootRender();
   $("pvDelHelp").textContent = lib && lib.storage === "folders"
     ? "This playlist is a folder: deleting it deletes its songs, except ones that are also in other playlists."
     : "Deleting a playlist keeps the songs in your music folder.";
@@ -4292,13 +4628,15 @@ $("pvList").addEventListener("click", e => {
   const li = e.target.closest("li"); if (!li) return;
   playQueue(list.map(x => x.file), +li.dataset.i, curPl);
 });
-$("pvPlay").onclick = () => pvFiles.length && playQueue(pvFiles, 0, curPl);
+$("pvPlay").onclick = () => pvFiles.length && playList(pvFiles, curPl);
 $("pvShuffle").onclick = () => pvFiles.length && shufflePlay(pvFiles, curPl);
 function pvEdit() {
   const items = [["edit", "Rename", pvRenameNow], ["note", pvHasCover ? "Change photo" : "Add a photo", () => $("pvFile").click()]];
   if (pvHasCover) items.push(["trash", "Remove photo", async () => {
-    await api("/api/playlist/cover", {name: curPl, image: null}); lib = null; toast("Photo removed"); renderPlaylistView();
+    await api("/api/playlist/cover", {name: curPl, image: null}); toast("Photo removed");
+    try { lib = await api("/api/library"); } catch { lib = null; } renderPlaylistView({force: true});
   }, "bad"]);
+  items.push(["trash", "Delete playlist", () => $("pvDelete").click(), "bad"]);   // lives here now, not at the bottom of the playlist
   $("acImg").style.display = ""; $("acImg").src = pvHasCover ? $("pvCover").querySelector("img").src : BLANK;
   $("acTitle").textContent = curPl; $("acSub").textContent = "Edit playlist";
   $("acMenu").innerHTML = items.map(([i, l, , c], n) => `<button data-n="${n}" class="${c || ""}">${ico(i)}${esc(l)}</button>`).join("");
@@ -4319,7 +4657,8 @@ $("pvFile").onchange = async () => {
     c.getContext("2d").drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, out, out);
     URL.revokeObjectURL(url);
     await api("/api/playlist/cover", {name: curPl, image: c.toDataURL("image/jpeg", 0.9)});
-    lib = null; toast("Photo updated"); renderPlaylistView();
+    toast("Photo updated");
+    try { lib = await api("/api/library"); } catch { lib = null; } renderPlaylistView({force: true});
   } catch (e) { toast("Couldn't use that picture"); }
 };
 $("pvRename").onclick = pvEdit;
@@ -4328,7 +4667,10 @@ async function pvRenameNow() {
   if (!name || name === curPl) return;
   try {
     const r = await api("/api/playlist/rename", {name: curPl, new: name});
-    curPl = r.name; lib = null; toast("Renamed"); $("pvName").textContent = curPl; renderPlaylistView();
+    if (PV_FILES.has(curPl)) { PV_FILES.set(r.name, PV_FILES.get(curPl)); PV_FILES.delete(curPl); }
+    try { const pp = plPlays(); if (pp[curPl]) { pp[r.name] = pp[curPl]; delete pp[curPl]; localStorage.setItem("plPlays", JSON.stringify(pp)); } } catch {}
+    curPl = r.name; toast("Renamed");
+    try { lib = await api("/api/library"); } catch {} $("pvName").textContent = curPl; renderPlaylistView();
   } catch (e) { toast(e.message); }
 }
 $("pvDelete").onclick = async () => {
@@ -4339,13 +4681,18 @@ $("pvDelete").onclick = async () => {
   await api("/api/playlist/delete", {name: curPl}); lib = null; toast("Playlist deleted"); show("library");
 };
 $("pvAdd").onclick = () => {
-  // pick songs from the library to add to this playlist
+  // pick songs from the library to add to this playlist (with a few suggestions along the top)
   const inPl = new Set(pvFiles.map(baseName));
+  setTimeout(() => pkSuggRender(curPl), 0);
   pickList(`Add to “${curPl}”`, true, () => (lib ? lib.songs : []).filter(s => !inPl.has(baseName(s.file))).map(s => ({
     key: s.file, html: `${imgOr(artUrl(s.file))}<div class="t"><b>${esc(s.title)}</b><span>${esc(s.artist)}</span></div><span class="muted">${ico("plus")}</span>`,
     text: s.artist + " " + s.title,
   })), async f => {
-    await api("/api/playlist/add", {name: curPl, files: [f]}); inPl.add(baseName(f)); toast("Added"); renderPlaylistView();
+    await api("/api/playlist/add", {name: curPl, files: [f]});
+    if (PV_FILES.has(curPl) && !PV_FILES.get(curPl).includes(f)) PV_FILES.set(curPl, [...PV_FILES.get(curPl), f]);
+    inPl.add(baseName(f)); toast("Added");
+    try { lib = await api("/api/library"); } catch {}
+    renderPlaylistView();
     return true; // remove from the picker
   });
 };
@@ -4359,6 +4706,7 @@ function songActions(s, inPlaylist, opts = {}) {
     ["playnext", "Play next", () => queueSong(s.file, true)],
     ["queue", "Add to queue", () => queueSong(s.file, false)],
     ["plus", "Add to playlist", () => addToPlaylist(s)],
+    ["list", "In playlists & album…", () => songWhere(s, opts)],
     ["star", FAV.has(s.file) ? "Remove from Favourites" : "Add to Favourites", () => toggleFav(s.file)],
     ["user", "Go to artist", () => setTimeout(() => goToArtist(s), 250)],
   ];
@@ -4366,14 +4714,20 @@ function songActions(s, inPlaylist, opts = {}) {
   if (opts.player) items.unshift(["moon", sleep.end || sleep.eos ? `Sleep timer · ${$("fpSleep").textContent.replace(/^Sleep:? ?(in )?/, "")}` : "Sleep timer", () => setTimeout(openSleepMenu, 250)]);
   if (inPlaylist) items.push(["minus", `Remove from “${inPlaylist}”`, async () => {
     if (lib && lib.storage !== "library" && !await askBox({title: "Remove from playlist?", text: `This deletes the copy of “${s.title}” in the “${inPlaylist}” folder. Copies in other playlists stay.`, ok: "Remove", danger: true, icon: "minus"})) return;
-    await api("/api/playlist/remove", {name: inPlaylist, files: [s.file]}); toast("Removed from playlist"); lib = null; renderPlaylistView();
+    await api("/api/playlist/remove", {name: inPlaylist, files: [s.file]});
+    if (PV_FILES.has(inPlaylist)) PV_FILES.set(inPlaylist, PV_FILES.get(inPlaylist).filter(f => f !== s.file));
+    toast("Removed from playlist");
+    try { lib = await api("/api/library"); } catch {}
+    if (view === "plview") renderPlaylistView();
   }]);
+  items.push(["disc", "Change cover…", () => setTimeout(() => openCover(s, opts.album), 250)]);
   items.push(["down", "Retry download…", () => setTimeout(() => redownload(s), 250)]);
   items.push(["trash", "Delete from phone", async () => {
     if (!await askBox({title: `Delete “${s.title}”?`, text: "It’s deleted from your phone and removed from every playlist.", ok: "Delete", danger: true, icon: "trash"})) return;
     if (player.file === s.file) playerNext();
     await api("/api/library/delete", {files: [s.file]});
     lib.songs = lib.songs.filter(x => x.file !== s.file);
+    for (const [k, v] of PV_FILES) if (v.includes(s.file)) PV_FILES.set(k, v.filter(f => f !== s.file));
     toast("Deleted");
     view === "plview" ? renderPlaylistView() : renderLibrary();
   }, "bad"]);
@@ -4391,7 +4745,7 @@ function redoPicker(el, v, onChange) {
     <label class="mini-l">Bit depth at least</label><div class="chips" data-k="bits"></div><p class="help" style="margin:10px 0 0"></p>`;
   const help = () => { el.querySelector(".help").textContent = !v.kbps && !v.rate && !v.bits
     ? "Any: just a better copy than the one you have."
-    : `Only files that say they're at least ${redoText(v)} are used. ${v.rate > 48000 || v.bits > 16 || v.kbps > 320 ? "That means lossless files only (FLAC and similar). " : ""}Your usual highest-quality limit doesn't apply.`; };
+    : `At least ${redoText(v)}${v.rate > 48000 || v.bits > 16 || v.kbps > 320 ? ", lossless only" : ""}. Ignores your usual upper limit.`; };
   for (const [k, opts] of [["kbps", REDO_KBPS], ["rate", REDO_RATE], ["bits", REDO_BITS]])
     chipsOne(el.querySelector(`[data-k="${k}"]`), opts.map(([a, b]) => [String(a), b]), String(v[k] || 0), x => { v[k] = +x; help(); onChange && onChange(v); });
   help();
@@ -4436,6 +4790,32 @@ function redownload(s) {
       redoSend(s, key);
     });
 }
+// the song menu's "In playlists & album": its album (if you have it) and every playlist it's in; tap one to open it
+async function songWhere(s, opts = {}) {
+  const ask = api("/api/song_playlists?f=" + encodeURIComponent(s.file)).catch(() => null);
+  if (!lib) try { lib = await api("/api/library"); } catch {}
+  await new Promise(r => setTimeout(r, 250));   // the menu slides away first
+  const r = await ask;
+  if (!r) { toast("Couldn't look that up"); return; }
+  const own = (lib && lib.songs.find(x => x.file === s.file)) || s;
+  const album = own.album ? albumList().find(a => a.songs.some(x => x.file === own.file)) : null;
+  const pls = (r.playlists || []).filter(n => !isFavPl(n)).map(n => (lib && lib.playlists.find(p => p.name === n)) || {name: n, count: 0});
+  const items = [], fpOpen = $("fp").classList.contains("on");
+  const hereAl = !fpOpen && view === "lalbum" && curAlbum && album && curAlbum.key === album.key;
+  const herePl = n => !fpOpen && view === "plview" && curPl === n;
+  if (album) items.push({key: hereAl ? "here" : "al", text: album.name, html: `<div class="art"><img class="pc" src="${esc(artUrl(album.songs[0].file))}" alt="" onerror="this.remove()"></div>
+    <div class="t"><b>${esc(album.name)}</b><span>${hereAl ? "Album · you're here" : "Album · " + esc(album.artist)}</span></div>`});
+  for (const p of pls) items.push({key: herePl(p.name) ? "here" : "pl:" + p.name, text: p.name,
+    html: `${plArt(p)}<div class="t"><b>${esc(p.name)}</b><span>${herePl(p.name) ? "Playlist · you're here" : `Playlist · ${p.count} song${p.count === 1 ? "" : "s"}`}</span></div>`});
+  if (!items.length) items.push({key: "", text: "", html: `<div class="t"><b>Not in any playlists</b><span>Add it to one from this song's menu.</span></div>`});
+  pickList(`“${s.title}” is in`, false, () => items, key => {
+    if (!key) return;
+    if (key === "here") { closeSheets(); return; }
+    closeSheets(); closeFull();
+    if (key === "al") openLocalAlbum(album);
+    else { curPl = key.slice(3); show("plview"); }
+  });
+}
 async function addToPlaylist(s) {
   if (!lib) lib = await api("/api/library");
   pickList("Add to playlist", false, () => [{key: "__new", html: `<div class="art">${ico("plus")}</div><div class="t"><b>New playlist…</b></div>`, text: ""}]
@@ -4444,7 +4824,8 @@ async function addToPlaylist(s) {
       let name = key;
       if (key === "__new") { name = await askName("New playlist", "", "Create"); if (!name) return; }
       const r = await api("/api/playlist/add", {name, files: [s.file]});
-      toast(`Added to “${r.name}”`); lib = null; closeSheets();
+      PV_STALE.add(r.name); toast(`Added to “${r.name}”`); lib = null; closeSheets();
+      if (view === "plview" && curPl === r.name) renderPlaylistView();
     });
 }
 // A song's artists. Spotify's own list when Rover has it (so a band like "Earth, Wind & Fire" stays one
@@ -4657,7 +5038,7 @@ function shuffleUi() {
   try { localStorage.setItem("shuffle", player.shuffled ? "1" : "0"); } catch {}
 }
 function shufflePool(cur) {   // what shuffle mixes: the whole library for library plays, else the list
-  const base = player.ctxLib ? libraryOrder() : (player.original || []);
+  const base = player.ctxLib && autoplayOn() ? libraryOrder() : (player.original || []);   // Autoplay off: only what you picked
   return base.filter(f => f !== cur);
 }
 function playQueue(files, i, from, opts = {}) {
@@ -4672,6 +5053,12 @@ function playQueue(files, i, from, opts = {}) {
   playAt(i);
 }
 shuffleUi();
+// a page's Play: in order, or with Shuffle on, mixed up from the very first song
+function playList(files, from, opts = {}) {
+  if (!files.length) return;
+  if (player.shuffled) playQueue(files, Math.floor(Math.random() * files.length), from, opts);
+  else playQueue(files, 0, from, opts);
+}
 function shufflePlay(files, from, opts = {}) {
   if (!files.length) return;
   player.shuffled = true;
@@ -4702,8 +5089,9 @@ function setShuffle(on) {
   prepareNext();
 }
 // never run out: when fewer than 3 songs are left, add more from the library
+const autoplayOn = () => { try { return localStorage.getItem("autoplay") !== "0"; } catch { return true; } };
 function topUp() {
-  if (!lib || player.repeat === "all" || !player.queue.length) return;
+  if (!lib || player.repeat === "all" || !player.queue.length || !autoplayOn()) return;   // Settings › Autoplay
   const left = player.queue.length - player.i - 1;
   if (left >= 3) return;
   const all = libraryOrder();
@@ -4753,6 +5141,7 @@ function playAt(i, opts = {}) {
   $("dockImg").src = art; $("dockImg").onerror = () => { $("dockImg").src = BLANK; };
   $("fpArt").src = art; $("fpArt").onerror = () => { $("fpArt").src = BLANK; $("fpBg").style.backgroundImage = "none"; };
   $("fpBg").style.backgroundImage = `url("${art}")`;
+  try { cinePreload(); } catch {}
   setFpTitle(s.title); $("fpArtist").textContent = s.artist || "Unknown artist";
   setFrom(player.from);
   showQuality(player.file);
@@ -5031,14 +5420,14 @@ window.mediaCommand = c => {
   if (c.startsWith("playq:")) {
     try {
       const o = JSON.parse(c.slice(6));
-      if (o.files && o.files.length) { playQueue(o.files, o.i || 0, o.from || ""); if (o.shuffle) setTimeout(() => setShuffle(true), 50); }
+      if (o.files && o.files.length) { if (o.shuffle) shufflePlay(o.files, o.from || ""); else playQueue(o.files, o.i || 0, o.from || ""); }
     } catch {}
     return;
   }
   if (!player.file) return;
   if (c === "shuffle") { setShuffle(!player.shuffled); setTimeout(() => mediaSync(true), 300); return; }
   if (c === "star") { toggleFav(player.file); return; }
-  if (c === "like") { api("/api/playlist/add", {name: "Liked Songs", files: [player.file]}).then(() => { lib = null; toast("Added to Liked Songs"); }).catch(() => {}); return; }
+  if (c === "like") { api("/api/playlist/add", {name: "Liked Songs", files: [player.file]}).then(() => { PV_STALE.add("Liked Songs"); lib = null; toast("Added to Liked Songs"); }).catch(() => {}); return; }
   if (c === "play") audio.play();
   else if (c === "pause") audio.pause();
   else if (c === "toggle") audio.paused ? audio.play() : audio.pause();
@@ -5372,6 +5761,43 @@ $("fpDet").addEventListener("click", e => {
 // The cover follows your finger; let go past a quarter of the screen and it glides away while the next
 // cover eases in from the other side (the song name fades across); let go sooner and it settles back.
 const EASE_OUT = "cubic-bezier(.22,.8,.24,1)";
+// Cinema: the next (or previous) cover sits just beside the current one, so a swipe slides one picture off and
+// the other on, like turning a page sideways, with no zoom, fade or gap
+const isCine = () => document.body.classList.contains("fpv-cinema") && !$("fp").classList.contains("det") && $("fp").classList.contains("on");
+function cineNeighbour(dir) {   // dir -1 = next, +1 = previous (with Repeat all, the last song's next is the first)
+  const f = dir < 0 ? (player.queue[player.i + 1] ?? (player.repeat === "all" && player.queue.length > 1 ? player.queue[0] : undefined))
+    : player.queue[player.i - 1];
+  return f && f !== player.file ? artUrl(f) : "";
+}
+function cineGhostEl(dir) {   // one ready picture each side, so neither has to load mid-swipe
+  const id = dir < 0 ? "fpGhostN" : "fpGhostP";
+  let g = $(id);
+  if (!g) { g = document.createElement("img"); g.id = id; g.className = "fp-ghost"; g.alt = ""; g.decoding = "sync"; $("fpArt").after(g); }
+  return g;
+}
+function cinePreload() {   // called whenever the song changes
+  for (const dir of [-1, 1]) { const g = cineGhostEl(dir), src = cineNeighbour(dir); if (src && g.dataset.src !== src) { g.src = src; g.dataset.src = src; } }
+}
+function cineGhost(dir) {
+  const other = cineGhostEl(-dir); other.style.display = "none";
+  const g = cineGhostEl(dir), src = cineNeighbour(dir);
+  if (!src) { g.style.display = "none"; return null; }
+  if (g.dataset.src !== src) { g.src = src; g.dataset.src = src; }
+  g.style.display = "block";
+  return g;
+}
+function cineSet(dx, dir, ms) {   // place the cover dx px across, its neighbour beside it
+  const img = $("fpArt"), w = $("fpArtBox").offsetWidth, g = cineGhost(dir);
+  const t = ms ? `transform ${ms}ms cubic-bezier(.2,.8,.25,1)` : "none";
+  img.style.transition = t; img.style.transform = `translateX(${dx}px)`; img.style.opacity = "";
+  if (g) { g.style.transition = t; g.style.transform = `translateX(${dx - dir * w}px)`; }
+}
+function cineClear() {
+  const img = $("fpArt");
+  img.style.transition = "none"; img.style.transform = "";
+  for (const g of document.querySelectorAll(".fp-ghost")) { g.style.transition = "none"; g.style.display = "none"; g.style.transform = ""; }
+  cinePreload();
+}
 function slideSong(dir, change) {   // dir -1 = next (moves left), +1 = previous
   const img = $("fpArt"), meta = document.querySelector(".fp-meta"), det = $("fpDet"), w = $("fpArtBox").offsetWidth;
   if (slideSong.busy) { change(); return; }
@@ -5379,19 +5805,69 @@ function slideSong(dir, change) {   // dir -1 = next (moves left), +1 = previous
     if (DECK.busy) { change(); return; }
     deckMove(dir < 0 ? 1 : -1, change); return;
   }
+  if (isCine() && cineNeighbour(dir)) {   // Cinema: slide across to the neighbouring cover, then switch song underneath
+    slideSong.busy = true;
+    const ms = 260;
+    cineSet(dir * w, dir, ms);
+    meta.style.transition = "opacity 120ms ease"; meta.style.opacity = "0";
+    const g = cineGhostEl(dir), want = g.dataset.src;
+    setTimeout(() => {
+      change();
+      const done = () => { cineClear(); meta.style.transition = "opacity 180ms ease"; meta.style.opacity = ""; slideSong.busy = false; };
+      // the neighbour stays in front until the main picture shows the same cover, so nothing blank ever shows
+      const t0 = Date.now(), wait = () => {
+        const ready = img.complete && img.naturalWidth && (img.currentSrc || img.src).endsWith(want.replace(/^.*?\/art/, "/art"));
+        if (ready || Date.now() - t0 > 900) (img.decode ? img.decode().catch(() => {}) : Promise.resolve()).then(() => requestAnimationFrame(done));
+        else setTimeout(wait, 25);
+      };
+      wait();
+    }, ms);
+    return;
+  }
+  if (isCine()) {   // Cinema with nothing beside it yet: the song changes first, then the new cover slides in as the old one slides out
+    slideSong.busy = true;
+    const ms = 260, before = player.file, cur = new DOMMatrix(getComputedStyle(img).transform).m41 || 0;
+    const g = cineGhostEl(dir), other = cineGhostEl(-dir);
+    other.style.display = "none";
+    g.src = img.currentSrc || img.src; g.dataset.src = ""; g.style.transition = "none"; g.style.transform = `translateX(${cur}px)`; g.style.display = "block";
+    change();
+    if (player.file === before) {   // no other song that way (start of the queue): it just settles back
+      g.style.display = "none"; img.style.transition = `transform 240ms ${EASE_OUT}`; img.style.transform = "";
+      setTimeout(() => { cineClear(); slideSong.busy = false; }, 250); return;
+    }
+    meta.style.transition = "none"; meta.style.opacity = "0";
+    img.style.transition = "none"; img.style.transform = `translateX(${cur - dir * w}px)`;
+    const t0 = Date.now(), go = () => {
+      if (!(img.complete && img.naturalWidth) && Date.now() - t0 < 600) return setTimeout(go, 25);   // the new cover is ready before it moves
+      requestAnimationFrame(() => {
+        const t = `transform ${ms}ms cubic-bezier(.2,.8,.25,1)`;
+        img.style.transition = t; img.style.transform = "translateX(0px)";
+        g.style.transition = t; g.style.transform = `translateX(${dir * w}px)`;   // ends exactly beside the new one: no gap between
+        meta.style.transition = "opacity 180ms ease .08s"; meta.style.opacity = "";
+        setTimeout(() => { cineClear(); slideSong.busy = false; }, ms + 20);
+      });
+    };
+    go();
+    return;
+  }
   slideSong.busy = true;
   const cur = new DOMMatrix(getComputedStyle(img).transform).m41 || 0;
-  img.style.transition = `transform .15s cubic-bezier(.4,0,.9,.6), opacity .15s ease`;
-  img.style.transform = `translateX(${dir * w * 0.9 + (dir < 0 ? Math.min(cur, 0) : Math.max(cur, 0)) * .1}px) scale(.9)`; img.style.opacity = "0";
-  meta.style.transition = det.style.transition = "opacity .12s ease"; meta.style.opacity = det.style.opacity = "0";
+  // Cinema's picture fills the screen, so it never fades right out or leaves a gap (that showed black for a
+  // moment): it nudges sideways, zoomed a touch so it still covers the screen, and dims; the next comes in the same way
+  const cine = document.body.classList.contains("fpv-cinema") && !$("fp").classList.contains("det");
+  const outMs = cine ? 110 : 150, inMs = cine ? 230 : 280;
+  img.style.transition = `transform ${outMs}ms cubic-bezier(.4,0,.9,.6), opacity ${outMs}ms ease`;
+  img.style.transform = cine ? `translateX(${dir * w * 0.08}px) scale(1.18)` : `translateX(${dir * w * 0.9 + (dir < 0 ? Math.min(cur, 0) : Math.max(cur, 0)) * .1}px) scale(.9)`;
+  img.style.opacity = cine ? ".45" : "0";
+  meta.style.transition = det.style.transition = `opacity ${cine ? 90 : 120}ms ease`; meta.style.opacity = det.style.opacity = "0";
   setTimeout(() => {
     change();
-    img.style.transition = "none"; img.style.transform = `translateX(${-dir * w * 0.45}px) scale(.94)`; img.style.opacity = "0";
+    img.style.transition = "none"; img.style.transform = cine ? `translateX(${-dir * w * 0.08}px) scale(1.18)` : `translateX(${-dir * w * 0.45}px) scale(.94)`; img.style.opacity = cine ? ".45" : "0";
     void img.offsetWidth;
-    img.style.transition = `transform .28s ${EASE_OUT}, opacity .2s ease`; img.style.transform = ""; img.style.opacity = "";
-    meta.style.transition = det.style.transition = "opacity .2s ease .04s"; meta.style.opacity = det.style.opacity = "";
-    setTimeout(() => { slideSong.busy = false; img.style.transition = ""; }, 290);
-  }, 150);
+    img.style.transition = `transform ${inMs}ms ${EASE_OUT}, opacity ${cine ? 170 : 200}ms ease`; img.style.transform = ""; img.style.opacity = "";
+    meta.style.transition = det.style.transition = `opacity ${cine ? 170 : 200}ms ease .03s`; meta.style.opacity = det.style.opacity = "";
+    setTimeout(() => { slideSong.busy = false; img.style.transition = ""; }, inMs + 10);
+  }, outMs);
 }
 const goNext = () => slideSong(-1, () => playerNext()), goPrev = () => slideSong(1, () => playAt(Math.max(player.i - 1, 0)));
 (() => {
@@ -5409,9 +5885,17 @@ const goNext = () => slideSong(-1, () => playerNext()), goPrev = () => slideSong
       deckSet(Math.max(-1, Math.min(1, p))); return;
     }
     img.style.transition = "none";
+    if (isCine()) {   // Cinema: the cover and its neighbour follow your finger side by side
+      const dir = dx < 0 ? -1 : 1;
+      cineSet(cineNeighbour(dir) ? dx : 0, dir, 0); return;   // nothing that way: the cover stays put (no gap at its edge)
+    }
     img.style.transform = `translateX(${dx}px) scale(${1 - f * .06})`; img.style.opacity = String(1 - f * .35);
   });
-  const settle = () => { if (document.body.classList.contains("fpv-stack")) { deckTo(0, deckClear); return; } img.style.transition = `transform .38s ${EASE_OUT}, opacity .3s ease`; img.style.transform = ""; img.style.opacity = ""; };
+  const settle = () => {
+    if (document.body.classList.contains("fpv-stack")) { deckTo(0, deckClear); return; }
+    if (isCine()) { const m = new DOMMatrix(getComputedStyle(img).transform).m41 || 0; cineSet(0, m < 0 ? -1 : 1, 240); setTimeout(cineClear, 250); return; }
+    img.style.transition = `transform .38s ${EASE_OUT}, opacity .3s ease`; img.style.transform = ""; img.style.opacity = "";
+  };
   box.addEventListener("pointercancel", () => { if (g && g.drag) settle(); g = null; });
   box.addEventListener("pointerup", e => {
     if (!g) return;
@@ -5531,8 +6015,8 @@ function chipsOne(el, options, value, onPick) {
   el.onclick = e => { const b = e.target.closest(".chip"); if (!b) return; for (const x of el.children) x.classList.toggle("on", x === b); onPick(b.dataset.v); };
 }
 const ART_HELP = {
-  require: "Only keep files that already have album art. Songs without it are fetched from someone else.",
-  embed_if_missing: "If a file has no cover (or a tiny one), Rover adds the cover from Spotify.",
+  require: "Skip files without album art.",
+  embed_if_missing: "Adds the Spotify cover if a file has none or a tiny one.",
   off: "Don't check album art.",
 };
 const STORE_HELP = {
@@ -5548,8 +6032,8 @@ function storeHelp(v) {
 }
 function modeHelp(best) {
   $("fModeHelp").textContent = best
-    ? "Goes for the best quality it can find first (hi-res → lossless → 320 → 256…) and only drops lower when nothing better works, never below the lowest quality you pick."
-    : "Takes the first good source at or above your minimum. No preference for higher quality and no fallback below it, so downloads start faster.";
+    ? "Tries the best quality first and drops lower only if needed, never below your lowest pick."
+    : "Takes the first source at or above your minimum. Starts faster.";
   $("fMinLbl").textContent = best ? "Lowest quality to fall back to" : "Minimum quality (nothing below this is downloaded)";
 }
 
@@ -5587,18 +6071,18 @@ async function loadSettings() {
     const on = $("fSched").checked, a = +$("fSchedFrom").value, b = +$("fSchedTo").value;
     $("fSchedTimes").classList.toggle("hidden", !on); $("fSchedHelp").classList.toggle("hidden", !on);
     const len = ((b - a) + 24) % 24 || 24;
-    $("fSchedHelp").textContent = `Downloads run for ${len} hour${len === 1 ? "" : "s"} a day${a > b ? ", overnight" : ""}. Songs already downloading finish first. On the download screen, “Download now” ignores the schedule until everything queued is done.`;
+    $("fSchedHelp").textContent = `${len} hour${len === 1 ? "" : "s"} a day${a > b ? ", overnight" : ""}. “Download now” on the download screen overrides it.`;
   };
   $("fSched").onchange = $("fSchedFrom").onchange = $("fSchedTo").onchange = schedUi; schedUi();
   loadStorage();
   // gapless + levelling (saved on this phone straight away, like bit-perfect)
   $("fGapless").checked = gaplessOn();
   $("fGapless").onchange = () => { try { localStorage.setItem("gapless", $("fGapless").checked ? "1" : "0"); } catch {} ; if (player.file) { if ($("fGapless").checked) prepareNext(); else clearGapless(); } };
-  const LEVEL_HELP = {off: "Songs play at the volume they were made at.",
-    quiet: "Every song at the same, lower volume.",
-    normal: "Every song at the same volume, like Spotify's Normal.",
-    loud: "Every song at the same, higher volume. Very quiet songs stay as they are."};
-  const LEVEL_NOTE = " Songs are only ever turned down, never boosted or compressed, so the sound itself isn't changed. Off during bit-perfect playback.";
+  const LEVEL_HELP = {off: "Original volume.",
+    quiet: "Same volume for every song, quieter.",
+    normal: "Same volume for every song, like Spotify's Normal.",
+    loud: "Same volume for every song, louder."};
+  const LEVEL_NOTE = " Only ever turns songs down. Off in bit-perfect.";
   seg($("fLevel"), [["off", "Off"], ["quiet", "Quiet"], ["normal", "Normal"], ["loud", "Loud"]], levelMode(), v => {
     try { localStorage.setItem("level", v); } catch {}
     $("fLevelHelp").textContent = LEVEL_HELP[v] + (v !== "off" ? LEVEL_NOTE : "");
@@ -5616,7 +6100,7 @@ async function loadSettings() {
       let t;
       if (!i.api) t = "Needs Android 14 or newer.";
       else if (!i.usb) t = "Connect a USB DAC with a cable to use it. Bluetooth can't be bit-perfect.";
-      else if (!i.rates || !i.rates.length) t = `${i.name}: your phone doesn't offer bit-perfect output for this DAC, so songs play the normal way.`;
+      else if (!i.rates || !i.rates.length) t = `${i.name}: bit-perfect isn't available for this DAC on your phone.`;
       else t = `${i.name} connected: bit-perfect at ${i.rates.map(r => (r / 1000).toFixed(r % 1000 ? 1 : 0)).join(", ")} kHz. Use the DAC's own volume buttons; the phone's volume doesn't change bit-perfect playback.`;
       $("fBitPerfectInfo").textContent = t;
       let le = ""; try { le = APP.lastBitPerfectError ? APP.lastBitPerfectError() : ""; } catch {}
@@ -5649,7 +6133,7 @@ async function loadSettings() {
       modeHelp(q.best_first); chipsOne($("fMin"), TIERS, q.min_tier, v2 => { q.min_tier = v2; drawSimpleQ(); });
       drawSimpleQ(); checkDirty();
     });
-    $("fSimpleQHelp").textContent = cur ? SIMPLE_Q.find(x => x[0] === cur)[4] : "You're using your own quality choices from the full settings. Pick one here to replace them, or turn off Simplify settings to change them in detail.";
+    $("fSimpleQHelp").textContent = cur ? SIMPLE_Q.find(x => x[0] === cur)[4] : "Using your custom quality settings. Pick one to replace them.";
   };
   seg($("fMode"), [["best", "Best first, fall back"], ["min", "Minimum only"]], q.best_first ? "best" : "min", v => { q.best_first = v === "best"; modeHelp(q.best_first); drawSimpleQ(); });
   modeHelp(q.best_first);
@@ -5663,10 +6147,10 @@ async function loadSettings() {
     const k = KBS[+mk.value];
     $("fMinKbV").textContent = k ? `${k.toLocaleString()} kbps` : "Off";
     $("fMinKbHelp").textContent = !k
-      ? "Off: only the lowest quality above decides."
+      ? ""
       : k > 320
-      ? `Every file must be at least ${k.toLocaleString()} kbps, so MP3 and AAC are skipped and only FLAC and other lossless files are kept. Most CD-quality FLACs are 700–1,000 kbps; a FLAC well below that is often a converted MP3. Files that don't say their bitrate aren't turned away.`
-      : `Every file must be at least ${k} kbps, FLAC included. Files that don't say their bitrate aren't turned away.`;
+      ? `Lossless only. CD-quality FLAC is usually 700–1,000 kbps; much lower often means a converted MP3.`
+      : `Applies to every file, FLAC included.`;
   };
   mkv(); mk.oninput = () => { q.min_kbps = KBS[+mk.value]; mkv(); };
   // second search: how low it may go when a song wasn't found the first time
@@ -5677,8 +6161,8 @@ async function loadSettings() {
     const k = KBS[+sk.value], tierL = (TIERS.find(([v]) => v === q.second_min_tier) || [, ""])[1];
     $("fSecKbV").textContent = k ? `${k.toLocaleString()} kbps` : "Off";
     $("fSecHelp").textContent = !q.second_min_tier && !k
-      ? "The automatic second search uses the same rules as the first."
-      : `If a song isn't found, the automatic second search (a few minutes later) also accepts files down to ${[tierL && (/^\d/.test(tierL) ? tierL + " kbps MP3/AAC" : tierL), k && k.toLocaleString() + " kbps"].filter(Boolean).join(", at least ")}.`;
+      ? "Same rules as the first search."
+      : `Songs not found the first time can go down to ${[tierL && (/^\d/.test(tierL) ? tierL + " kbps MP3/AAC" : tierL), k && k.toLocaleString() + " kbps"].filter(Boolean).join(", at least ")}.`;
   };
   secHelp(); sk.oninput = () => { q.second_min_kbps = KBS[+sk.value]; secHelp(); };
   // retry download at a set quality
@@ -5719,13 +6203,13 @@ async function loadSettings() {
   const pv = () => {
     $("fParV").textContent = par.value;
     $("fParHelp").textContent = +par.value > 6
-      ? "⚠︎ Above 6, Soulseek may slow down your searches, because every song runs several searches at once. It also uses more battery and data. If songs start failing to find sources, go back down."
-      : "Several songs at once is faster, because waiting in one person's queue doesn't hold up the rest.";
+      ? "⚠︎ Above 6, Soulseek may throttle searches. Lower it if songs stop finding sources."
+      : "";
   };
   pv(); par.oninput = () => { s.search.parallel_downloads = +par.value; pv(); };
-  const TAG_HELP = {bits: "Lossless songs show their bit depth (FLAC | 24), MP3 and AAC their bitrate (MP3 | 320). Sorting the library by sample rate or bitrate shows that instead.",
-    kbps: "Every song shows its bitrate, FLAC too (FLAC | 1411 kbps, MP3 | 320 kbps). Sorting the library by sample rate still shows sample rate.",
-    rate: "Every song shows its sample rate (FLAC | 96 kHz, MP3 | 44.1 kHz). Sorting the library by bitrate still shows bitrate."};
+  const TAG_HELP = {bits: "FLAC | 24, MP3 | 320.",
+    kbps: "FLAC | 1411 kbps, MP3 | 320 kbps.",
+    rate: "FLAC | 96 kHz, MP3 | 44.1 kHz."};
   seg($("fTagNum"), [["bits", "Bit depth"], ["kbps", "Bitrate"], ["rate", "Sample rate"]], tagPref(), v => {
     try { localStorage.setItem("tagNum", v); } catch {}
     $("fTagNumHelp").textContent = TAG_HELP[v];
@@ -5742,8 +6226,8 @@ async function loadSettings() {
     const k = SPEEDS[+ms.value];
     $("fMinSpdV").textContent = k ? spdTxt(k) : "Off";
     $("fMinSpdHelp").textContent = k
-      ? `If a download runs slower than this for about 15 seconds, Rover drops that person and tries the next one. A higher minimum means faster downloads but fewer people to choose from, so rare songs may not be found.`
-      : "Off: Rover keeps any download that's still moving, however slow.";
+      ? `Slower than this for 15 s and Rover tries someone else. Higher is faster, but rare songs may not be found.`
+      : "Keeps any download that's still moving.";
     // longest each kind of song would take at the minimum speed
     const ex = [["MP3 320 (≈10 MB)", 10], ["FLAC 16-bit (≈30 MB)", 30], ["FLAC 24-bit (≈90 MB)", 90]];
     $("fMinSpdEx").innerHTML = k ? `<span style="grid-column:1/-1">At ${spdTxt(k)}, a song takes at most:</span>` +
@@ -5939,7 +6423,7 @@ function fpReadouts() {
 // carrying on to the end in one motion. The covers swap only when the deck has finished moving, at which point
 // the new layout looks exactly the same, so nothing jumps.
 // each place: [move %, size, brightness, see-through]. Covers stay solid and just darken further back, so two never show through each other
-const DECK_SLOTS = {"-3": [-30, .7, .2, 0], "-2": [-22, .8, .3, 1], "-1": [-12, .9, .5, 1], "0": [0, 1, 1, 1], "1": [12, .9, .5, 1], "2": [22, .8, .3, 1], "3": [30, .7, .2, 0]};
+const DECK_SLOTS = {"-3": [-27.5, .7, .2, 0], "-2": [-20.4, .8, .3, 1], "-1": [-11, .9, .5, 1], "0": [0, 1, 1, 1], "1": [11, .9, .5, 1], "2": [20.4, .8, .3, 1], "3": [27.5, .7, .2, 0]};   // the cover is 10% bigger, so the piles sit a little closer in and show about as much as before
 const DECK = {p: 0, raf: 0, busy: false};
 function deckEls() { return [["fpPrev2", -2], ["fpPrev1", -1], ["fpArt", 0], ["fpBack1", 1], ["fpBack2", 2]].map(([id, at]) => [$(id), at]); }
 function deckAt(slot) {
@@ -5968,8 +6452,8 @@ function deckClear() {   // back to rest at once (no sliding: the covers have ju
 }
 function deckTo(target, done) {   // carry the deck on from where it is to target, smoothly
   cancelAnimationFrame(DECK.raf);
-  const from = DECK.p, t0 = performance.now(), ms = Math.max(180, 420 * Math.abs(target - from));
-  const ease = k => 1 - Math.pow(1 - k, 3);
+  const from = DECK.p, t0 = performance.now(), ms = Math.max(130, 260 * Math.abs(target - from));   // quicker (was 420 ms a song): it answers your swipe straight away
+  const ease = k => 1 - Math.pow(1 - k, 4);
   const step = now => {
     const k = Math.min(1, (now - t0) / ms);
     deckSet(from + (target - from) * ease(k));
@@ -5995,8 +6479,8 @@ function deckMove(dir, change) {   // dir 1 = next, -1 = previous
 // Stack: when the song changes, the whole deck moves together, so the next cover slides forward from the
 // right-hand pile and the old one slides onto the left-hand pile (or the other way round going back)
 const STK = {file: null, i: -1};
-const STK_POS = {c: "none", r1: "translateX(12%) scale(.9)", r2: "translateX(22%) scale(.8)", r3: "translateX(30%) scale(.7)",
-  l1: "translateX(-12%) scale(.9)", l2: "translateX(-22%) scale(.8)", l3: "translateX(-30%) scale(.7)"};
+const STK_POS = {c: "none", r1: "translateX(11%) scale(.9)", r2: "translateX(20.4%) scale(.8)", r3: "translateX(27.5%) scale(.7)",
+  l1: "translateX(-11%) scale(.9)", l2: "translateX(-20.4%) scale(.8)", l3: "translateX(-27.5%) scale(.7)"};
 const STK_OP = {c: 1, r1: .55, r2: .25, r3: 0, l1: .55, l2: .25, l3: 0};
 function stackMoved() {
   const was = STK.file, f = player.file; STK.file = f;
@@ -6223,7 +6707,7 @@ function lyrRenderFull() {
   $("fpLyTime").classList.toggle("hidden", !LY.canTime);
   $("fpLyTime").textContent = LY.off ? "Timing off · tap to follow along" : "Timed · tap to turn off";
   $("fpLyNote").textContent = LY.state !== "plain" ? "" : LY.differs
-    ? "Shown without timing because this recording's length is different from the standard version (for example, live music)."
+    ? "Untimed: this recording's length differs from the standard version."
     : LY.off ? "Timing is off, in case this song's length is different from the standard version (for example, live music)." : "";
   $("fpLyMode").classList.toggle("hidden", !LY.canTime && !$("fpLyNote").textContent);
   list.classList.toggle("plain", LY.state === "plain");
@@ -6283,6 +6767,8 @@ $("fpLyList").onclick = e => { const p = e.target.closest("p[data-t]"); if (!p) 
     box.appendChild(x);
     const sync = () => box.classList.toggle("has", !!inp.value);
     inp.addEventListener("input", sync); inp.addEventListener("focus", sync); inp.addEventListener("change", sync);
+    inp.setAttribute("enterkeyhint", "search");
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") setTimeout(() => inp.blur(), 0); });   // the keyboard's ↵/→ key puts the keyboard away
     x.addEventListener("pointerdown", e => e.preventDefault());   // keep the keyboard up
     x.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); inp.value = ""; sync(); inp.dispatchEvent(new Event("input", {bubbles: true})); inp.focus(); });
     const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
@@ -6340,7 +6826,7 @@ async function toggleFav(file) {
   file = file || player.file; if (!file) return;
   const on = !FAV.has(file);
   on ? FAV.add(file) : FAV.delete(file); setStar(on);
-  try { await api(on ? "/api/playlist/add" : "/api/playlist/remove", {name: "Favourites", files: [file]}); lib = null; toast(on ? "Added to Favourites" : "Removed from Favourites"); if (view === "library" && libMode === "songs") loadLibrary(); }
+  try { await api(on ? "/api/playlist/add" : "/api/playlist/remove", {name: "Favourites", files: [file]}); PV_STALE.add("Favourites"); lib = null; toast(on ? "Added to Favourites" : "Removed from Favourites"); if (view === "library" && libMode === "songs") loadLibrary(); }
   catch (e) { on ? FAV.delete(file) : FAV.add(file); setStar(); toast(e.message); }
   mediaSync(true);
 }
@@ -6409,6 +6895,285 @@ $("cplList").onclick = e => {
   const p = CPL.items[+li.dataset.cpi]; if (!p) return;
   openPreview({id: p.id, name: p.name, image: p.image, total: p.total, auto: false, community: true, fromList: true, source: p.source, owner: p.owner});
 };
+
+// ---- Change cover (song menu): a photo from your phone, another song's cover from the same album (album page),
+// or covers Rover finds for the song. Every picture is cropped square and sized before it's saved into the song:
+// no smaller than your "Smallest cover allowed" setting, and at most 1000 × 1000.
+let CV = null;
+async function openCover(s, albumSongs) {
+  CV = {s, min: 500};
+  $("cvNow").src = artUrl(s.file); $("cvNow").onerror = () => { $("cvNow").src = BLANK; };
+  $("cvSub").textContent = s.artist ? `${s.title} · ${s.artist}` : s.title;
+  let h = `<button class="cv-btn" id="cvPhone" type="button">${ico("folder")}Choose from local files</button>`;
+  if (albumSongs) {
+    const others = albumSongs.filter(x => x.file !== s.file);
+    h += `<div class="cv-h">Use the cover of another song from this album</div>`;
+    h += others.length ? `<div class="cv-grid">${others.slice(0, 12).map(x => `<button class="cv-opt" data-art="${esc(x.file)}" type="button"><img src="${esc(artUrl(x.file))}" alt="" onerror="this.src=BLANK"><b>${esc(x.title)}</b><small class="cv-res">…</small></button>`).join("")}</div>`
+      : `<p class="cv-note">There aren't any other songs from this album on your phone.</p>`;
+  } else {
+    h += `<div class="cv-h">Suggested covers</div><div class="cv-grid" id="cvFound"><p class="cv-note" style="grid-column:1/-1">Looking for covers…</p></div>
+      <div class="cv-h">Not here? Search for it</div>
+      <form class="search cv-search" id="cvSearch"><svg class="i"><use href="#i-search"/></svg><input id="cvQ" placeholder="Album or song name" autocomplete="off" enterkeyhint="search"></form>
+      <div class="cv-grid" id="cvMore"></div>`;
+  }
+  $("cvBody").innerHTML = h;
+  openSheet("coverSheet");
+  $("cvPhone").onclick = () => $("cvFile").click();
+  for (const img of $("cvBody").querySelectorAll("[data-art] img")) img.onload = () => { const r = img.parentElement.querySelector(".cv-res"); if (r) r.textContent = `${img.naturalWidth} × ${img.naturalHeight}`; };
+  if (!albumSongs) {
+    $("cvQ").value = [s.title, s.artist].filter(Boolean).join(" ");
+    $("cvSearch").onsubmit = e => { e.preventDefault(); $("cvQ").blur(); cvFind($("cvQ").value.trim()); };
+    try {
+      const r = await api(`/api/cover_search?artist=${encodeURIComponent(s.artist || "")}&title=${encodeURIComponent(s.title || "")}&album=${encodeURIComponent(s.album || "")}`);
+      CV.min = r.min || 500;
+      if (!CV || CV.s !== s) return;
+      $("cvFound").innerHTML = cvGrid(r.covers || []) || `<p class="cv-note" style="grid-column:1/-1">No covers found. Try a search, or choose from local files.</p>`;
+    } catch { $("cvFound").innerHTML = `<p class="cv-note" style="grid-column:1/-1">Couldn't look for covers right now. You can choose from local files instead.</p>`; }
+  }
+}
+function cvGrid(covers) {   // a grid of found covers; ones smaller than your smallest-cover setting can't be picked
+  return covers.map(c => { const small = Math.min(c.w, c.h) < CV.min;
+    return `<button class="cv-opt${small ? " small" : ""}" data-url="${esc(c.url)}" type="button"${small ? " disabled" : ""}><img src="${esc("/api/img?u=" + encodeURIComponent(c.url))}" alt="" loading="lazy"><b>${esc(c.label || c.source)}</b><small>${c.source} · ${c.w} × ${c.h}${small ? " · too small" : ""}</small></button>`; }).join("");
+}
+async function cvFind(text) {
+  const box = $("cvMore"); if (!box || !text) return;
+  box.innerHTML = `<p class="cv-note" style="grid-column:1/-1">Searching…</p>`;
+  try {
+    const r = await api(`/api/cover_search?q=${encodeURIComponent(text)}`);
+    CV.min = r.min || CV.min;
+    box.innerHTML = cvGrid(r.covers || []) || `<p class="cv-note" style="grid-column:1/-1">Nothing found for “${esc(text)}”. Try other words.</p>`;
+  } catch { box.innerHTML = `<p class="cv-note" style="grid-column:1/-1">Couldn't search right now.</p>`; }
+}
+function cvSquare(img) {   // centre-crop to a square, sized to fit your settings, as a JPEG
+  const side = Math.min(img.naturalWidth, img.naturalHeight);
+  if (side < (CV.min || 500)) throw new Error(`That picture is ${img.naturalWidth} × ${img.naturalHeight}, smaller than your smallest cover setting (${CV.min || 500} px).`);
+  const out = Math.min(1000, side), c = document.createElement("canvas"); c.width = c.height = out;
+  c.getContext("2d").drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, out, out);
+  return c.toDataURL("image/jpeg", .92);
+}
+function cvLoad(src) { return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("That picture couldn't be opened.")); i.src = src; }); }
+async function cvSave(src) {
+  const s = CV.s;
+  try {
+    const data = cvSquare(await cvLoad(src));
+    await api("/api/set_cover", {f: s.file, data});
+    ART_V[s.file] = Date.now(); closeSheets(); toast("Cover changed");
+    // swap just this song's picture wherever it shows, straight away; nothing else is redrawn
+    const files = new Set([s.file]);   // the same song can be listed under its library path and a playlist's
+    const own = lib && lib.songs.find(x => x.file === s.file || (baseName(x.file) === baseName(s.file) && x.title === s.title && x.artist === s.artist));
+    if (own) files.add(own.file);
+    for (const f of files) {
+      ART_V[f] = ART_V[s.file];
+      const key = "/art?f=" + encodeURIComponent(f), fresh = artUrl(f);
+      for (const im of document.querySelectorAll("img")) { const a = im.getAttribute("src") || ""; if (a === key || a.startsWith(key + "&")) im.src = fresh; }
+      for (const el of document.querySelectorAll("[style*='/art?f=']")) if (el.style.backgroundImage.includes(key)) el.style.backgroundImage = `url("${fresh}")`;
+    }
+    if (files.has(player.file)) mediaSync(true);   // the lock screen and the car get the new cover too
+    // the page's colour follows its cover
+    if (view === "plview") { const im = $("pvCover").querySelector("img"); if (im && !pvHasCover) setTint(im.getAttribute("src"), "plview"); }
+  } catch (e) { toast(e.message || "Couldn't change the cover"); }
+}
+$("cvBody").addEventListener("click", e => {
+  const o = e.target.closest(".cv-opt"); if (!o || o.disabled) return;
+  cvSave(o.dataset.art ? artUrl(o.dataset.art) : "/api/img?u=" + encodeURIComponent(o.dataset.url));
+});
+$("cvFile").onchange = () => { const f = $("cvFile").files[0]; $("cvFile").value = ""; if (!f) return; const u = URL.createObjectURL(f); cvSave(u).finally(() => setTimeout(() => URL.revokeObjectURL(u), 5000)); };
+$("jAsk").addEventListener("click", e => {
+  const b = e.target.closest("[data-ac]"); if (!b) return;
+  const id = curJob;
+  if (b.dataset.ac === "settings") { ALBUM_RETRY = id; show("settings"); setTimeout(() => { const q = document.querySelector('[data-sec="quality"]'); q && q.scrollIntoView({block: "start"}); }, 200); toast("Change your quality settings, then come back to look again"); return; }
+  albumChoice(id, b.dataset.ac);
+});
+var ALBUM_RETRY = null;   // after changing settings for an album that's waiting, going back looks again
+// albums: when no one has every song, the download waits and asks what you'd like to do
+async function albumChoice(id, choice) {
+  try { await api("/api/album_choice", {id, choice}); state = await api("/api/state"); renderJob(); }
+  catch (e) { toast(e.message || "Couldn't do that"); }
+}
+
+// ---- Playlist & album pages: the top of the page (Settings › Appearance › Playlist & album pages) ----
+// A (side by side) is the standard look; B–E are options. Shuffle here is a switch (it doesn't start the music):
+// Play then plays in order or shuffled.
+const PGS = [["a", "Side by side"], ["b", "Big play"], ["c", "Banner"], ["d", "Compact"], ["e", "Immersive"]];
+const pageStyle = () => { try { const v = localStorage.getItem("pageStyle"); return PGS.some(p => p[0] === v) ? v : "a"; } catch { return "a"; } };
+function pageHeads() { if (view === "plview") pageHead("pl"); if (view === "lalbum") pageHead("al"); }
+function fmtLen(secs) { const h = Math.floor(secs / 3600), m = Math.round((secs % 3600) / 60); return h ? `${h} h ${m} min` : `${m} min`; }
+function pageHead(kind) {
+  const pl = kind === "pl", box = $(pl ? "pvHead" : "laHead"), st = pageStyle();
+  document.body.dataset.pgs = st;
+  const songs = pl ? ($("pvList")._songs || []) : (curAlbum ? curAlbum.songs : []);
+  const secs = songs.reduce((n, x) => n + (x.secs || 0), 0), size = songs.reduce((n, x) => n + (x.size || 0), 0);
+  const hires = songs.filter(x => (x.bits || 0) > 16 || (x.rate || 0) > 48000).length;
+  const liked = pl && isLikedPl(curPl) && !pvHasCover;
+  const cover = pl ? $("pvCover").innerHTML : `<img src="${esc(artUrl(songs[0] ? songs[0].file : ""))}" alt="" onerror="this.src=BLANK">`;
+  const coverImg = pl ? (($("pvCover").querySelector("img") || {}).src || "") : (songs[0] ? artUrl(songs[0].file) : "");
+  const name = pl ? curPl : (curAlbum ? curAlbum.name : "");
+  const a = curAlbum || {};
+  const n = songs.length, countTxt = pl ? `${n.toLocaleString()} song${n === 1 ? "" : "s"}` : (a._of ? `${a._have} of ${a._of} songs` : `${n} song${n === 1 ? "" : "s"}`);
+  const meta = [pl ? "" : a._year, countTxt, secs ? fmtLen(secs) : ""].filter(Boolean).join(" · ");
+  const who = pl ? (isLikedPl(curPl) ? "Your liked songs" : "Your playlist") : (a.artist || "");
+  const kindTxt = pl ? "PLAYLIST" : "ALBUM";
+  const shufOn = pl ? !!player.shuffled : !!(curAlbum && curAlbum._shuf);   // albums: off unless you switch it on
+  const I = id => `<svg class="i"><use href="#i-${id}"/></svg>`;
+  const PLAY = `<svg class="i fill"><use href="#i-play"/></svg>`;
+  // the other buttons: playlists can be edited and added to; albums can fetch their missing songs
+  const extras = pl ? [["edit", "Edit", "edit"], ["plus", "Add songs", "add"]] : (a._miss ? [["down", `Get ${a._miss} missing`, "miss"]] : []);
+  const shuf = (cls, label = true) => `<button class="${cls} ph-shuf${shufOn ? " on" : ""}" data-ph="shuffle" aria-pressed="${shufOn}" aria-label="Shuffle">${I("shuffle")}${label ? `<span>Shuffle</span>` : ""}</button>`;
+  const cov = cls => `<div class="${cls}${liked ? " liked-cover" : ""}">${cover}</div>`;
+  let h = "";
+  if (st === "a") h = `<div class="ph-bg" style="background-image:url('${esc(coverImg)}')"></div>
+    <div class="ph-row">${cov("ph-cov")}<div class="ph-tx"><small>${kindTxt}</small><h2>${esc(name)}</h2><span>${esc(who)}</span><span class="dim">${esc(meta)}</span></div></div>
+    <div class="ph-acts">${extras.map(([i, l, k]) => `<button class="ph-pill" data-ph="${k}" aria-label="${l}">${I(i)}<span>${l}</span></button>`).join("")}${shuf("ph-pill")}<button class="ph-fab" data-ph="play" aria-label="Play">${PLAY}</button></div>`;
+  if (st === "b") h = `${cov("ph-cov")}<h2>${esc(name)}</h2><div class="ph-who">${esc(who)}</div><div class="ph-meta">${esc(meta)}</div>
+    <div class="ph-acts"><div class="l">${extras.map(([i, l, k]) => `<button class="ph-ic" data-ph="${k}" aria-label="${l}">${I(i)}</button>`).join("")}</div>
+      <div class="r">${shuf("ph-ic", false)}<button class="ph-fab" data-ph="play" aria-label="Play">${PLAY}</button></div></div>`;
+  if (st === "c") h = `<div class="ph-ban${liked ? " liked-cover" : ""}">${cover}<div class="ph-ov"><small>${kindTxt}${pl ? "" : " · " + esc(a.artist || "")}</small><h2>${esc(name)}</h2><span>${esc(meta)}</span></div></div>
+    <div class="ph-two"><button class="ph-big pri" data-ph="play">${PLAY}Play</button>${shuf("ph-big")}</div>
+    ${extras.length ? `<div class="ph-chips">${extras.map(([i, l, k]) => `<button class="ph-chip" data-ph="${k}">${I(i)}${l}</button>`).join("")}</div>` : ""}`;
+  if (st === "d") h = `<div class="ph-row">${cov("ph-cov")}<div class="ph-tx"><h2>${esc(name)}</h2><span>${esc(who)}</span></div></div>
+    <div class="ph-stats">${(pl ? [[n.toLocaleString(), "songs"], [secs ? fmtLen(secs) : "—", "long"], [mb(size), "on phone"], [String(hires), "hi-res"]]
+      : [[a._of ? `${a._have}/${a._of}` : String(n), "songs"], [a._year || "—", "released"], [secs ? fmtLen(secs) : "—", "long"], [mb(size), "on phone"]]).map(([x, y]) => `<div><b>${esc(x)}</b><small>${y}</small></div>`).join("")}</div>
+    <div class="ph-seg"><button class="pri" data-ph="play">${PLAY}Play</button>${shuf("")}${extras.map(([i, l, k]) => `<button class="ico" data-ph="${k}" aria-label="${l}">${I(i)}</button>`).join("")}</div>`;
+  if (st === "e") h = `<div class="ph-imm">${cov("ph-cov")}<div class="ph-fade"></div>
+      <div class="ph-tx"><small>${kindTxt}${pl ? "" : " · " + esc(a.artist || "")}</small><h2>${esc(name)}</h2><span>${esc(meta)}</span></div></div>
+    <div class="ph-glass"><button class="pri" data-ph="play">${PLAY}Play</button>${shuf("", false)}${extras.map(([i, l, k]) => `<button data-ph="${k}" aria-label="${l}">${I(i)}</button>`).join("")}</div>`;
+  box.innerHTML = h;
+  phFitTitle(box);
+  // layout A on a narrow screen or with big text: Edit, then Add songs, show just their icon so nothing is cut off
+  const row = box.querySelector('.ph-acts');
+  if (st === "a" && row) {
+    const over = () => [...row.querySelectorAll(".ph-pill span")].some(x => x.scrollWidth > x.clientWidth + 1) || row.scrollWidth > row.clientWidth + 1;
+    for (const b of row.querySelectorAll('[data-ph="edit"], [data-ph="add"]')) b.classList.add("ico-only");
+    for (const k of ["miss"]) { if (!over()) break; const b = row.querySelector(`[data-ph="${k}"]`); if (b) b.classList.add("ico-only"); }
+  }
+}
+// a long name gets smaller until it fits: beside the cover it must not be taller than the cover (that left a gap
+// above the cover) or wider than its column; elsewhere it gets three lines at most. Still too long at the smallest
+// size: it ends with "…".
+function phFitTitle(box) {
+  const h2 = box.querySelector("h2"); if (!h2) return;
+  h2.style.fontSize = ""; h2.classList.remove("clamp");
+  const cov = box.querySelector(".ph-row .ph-cov"), tx = h2.closest(".ph-tx");
+  const base = parseFloat(getComputedStyle(h2).fontSize), ts = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ts")) || 1, min = 15 * ts;
+  const lh = () => parseFloat(getComputedStyle(h2).lineHeight) || parseFloat(h2.style.fontSize || base) * 1.15;
+  const over = () => h2.scrollWidth > h2.clientWidth + 1
+    || (cov && tx ? tx.offsetHeight > cov.offsetHeight + 1 : h2.offsetHeight > lh() * 3 + 2);
+  let f = base;
+  while (over() && f > min) { f = Math.max(min, f - 1); h2.style.fontSize = f + "px"; }
+  if (over()) h2.classList.add("clamp");
+}
+addEventListener("resize", () => { const b = $(view === "lalbum" ? "laHead" : "pvHead"); if (b && b.firstChild) phFitTitle(b); });
+var SHUF_TAPS = [];
+for (const id of ["pvHead", "laHead"]) $(id).addEventListener("click", e => {
+  const b = e.target.closest("[data-ph]"); if (!b) return;
+  const pl = id === "pvHead", k = b.dataset.ph;
+  if (k === "play") {
+    if (!pl && curAlbum) { player.shuffled = !!curAlbum._shuf; shuffleUi(); }   // an album plays in order unless its Shuffle is on
+    (pl ? $("pvPlay") : $("laPlay")).click();
+  }
+  else if (k === "shuffle") {
+    if (pl) setShuffle(!player.shuffled); else if (curAlbum) curAlbum._shuf = !curAlbum._shuf;
+    pageHead(pl ? "pl" : "al");
+    // the button lighting up says it all; a message only if it's tapped again and again quickly (it may be unclear)
+    const now = Date.now(); SHUF_TAPS.push(now); while (SHUF_TAPS.length && now - SHUF_TAPS[0] > 4000) SHUF_TAPS.shift();
+    if (SHUF_TAPS.length >= 3) { const on = pl ? player.shuffled : curAlbum && curAlbum._shuf; toast(on ? "Shuffle is on: Play mixes up the songs" : "Shuffle is off: Play goes in order"); SHUF_TAPS.length = 0; }
+  }
+  else if (k === "edit") pvEdit();
+  else if (k === "add") $("pvAdd").click();
+  else if (k === "miss") { const g = $("laGet"); if (g) g.click(); }
+});
+
+// ---- Suggestions for playlists: popular songs by artists like the ones in it (Deezer). Quiet, at the bottom of
+// the playlist and along the top of Add songs. ▶ plays a 30-second preview; + downloads it and it joins the playlist.
+const sugOn = () => { try { return localStorage.getItem("sugOn") !== "0"; } catch { return true; } };
+const SUG = {name: "", seed: 0, list: [], busy: false, done: false, misses: 0, adding: new Set(), base: 0};
+async function sugFetch() {   // one more batch, added to the end (the strips keep going as you scroll)
+  if (SUG.busy || SUG.done || !sugOn() || offlineMode()) return false;
+  SUG.busy = true; const name = SUG.name;
+  let got = [];
+  try { got = (await api(`/api/suggest?name=${encodeURIComponent(name)}&seed=${SUG.base + SUG.seed}`)).songs || []; } catch {}
+  SUG.busy = false;
+  if (SUG.name !== name) return false;
+  SUG.seed++;
+  const have = new Set(SUG.list.map(x => x.id)), fresh = got.filter(x => !have.has(x.id));
+  SUG.list.push(...fresh);
+  SUG.misses = fresh.length ? 0 : SUG.misses + 1;
+  if (SUG.misses >= 3) SUG.done = true;   // nothing new for a while: that's all there is
+  return fresh.length > 0;
+}
+async function sugLoad(name) {
+  if (SUG.name !== name) Object.assign(SUG, {name, seed: 0, list: [], done: false, misses: 0, base: 0});
+  if (!SUG.list.length) await sugFetch();
+  return SUG.list;
+}
+async function sugRefresh() {   // a fresh set (both places)
+  Object.assign(SUG, {seed: 0, list: [], done: false, misses: 0, base: Math.floor(Math.random() * 1e6)});
+  if (view === "plview") pvFootRender();
+  if ($("pickSheet").classList.contains("on")) pkSuggRender(SUG.name);
+}
+async function sugAdd(sg, plName) {
+  if (SUG.adding.has(sg.id)) return;
+  try {
+    await api("/api/start", {id: "track:" + sg.id, name: `${sg.artist} - ${sg.title}`, image: sg.image, add_to: plName,
+      track: {id: sg.id, title: sg.title, artists: [sg.artist], album: sg.album, duration: sg.duration, image: sg.image, image_large: sg.art}});
+    SUG.adding.add(sg.id); toast(`Getting “${sg.title}”. It'll join “${plName}” when it's downloaded`);
+    state = await api("/api/state");
+    for (const b of document.querySelectorAll(`[data-sg="${CSS.escape(sg.id)}"]`)) b.outerHTML = sgBtn(sg, b.className);
+  } catch (e) { toast(e.status === 409 ? "Already downloading" : (e.message || "Couldn't start that")); }
+}
+const sgBtn = (sg, cls = "sg-add") => SUG.adding.has(sg.id) ? `<span class="${cls.replace(" on", "")} on" title="Downloading">${ico("check")}</span>` : `<button class="${cls}" data-sg="${esc(sg.id)}" aria-label="Add ${esc(sg.title)}">${ico("plus")}</button>`;
+const sgPv = sg => pvButton({artist: sg.artist, title: sg.title, dur: sg.duration, dz: String(sg.id).replace(/^dz/, "")});
+const sgCard = sg => `<div class="sg-card"><div class="cv"><img src="${esc(sg.image)}" alt="" loading="lazy">${sgPv(sg)}${sgBtn(sg, "sg-add ov")}</div><b>${esc(sg.title)}</b><span>${esc(sg.artist)}</span></div>`;
+const sgPill = sg => `<div class="pk-sg">${sgPv(sg)}<div class="t"><b>${esc(sg.title)}</b><span>${esc(sg.artist)}</span></div>${sgBtn(sg)}</div>`;
+const sgTail = () => SUG.done ? "" : `<div class="sg-tail"><div class="spin"></div></div>`;
+// keep loading as a strip is scrolled near its end
+function sgEndless(el, draw) {
+  el.onscroll = async () => {
+    if (SUG.busy || SUG.done || el.scrollLeft + el.clientWidth < el.scrollWidth - 260) return;
+    const x = el.scrollLeft;
+    await sugFetch(); draw(); el.scrollLeft = x;
+  };
+}
+// (Delete playlist is in Edit now.) Suggestions show once there are some: no placeholder that comes and goes,
+// unless they take a while; a strip that's already showing for this playlist is left exactly as it is
+let PV_FOOT = 0;
+async function pvFootRender() {
+  const box = $("pvFoot"), name = curPl, tok = ++PV_FOOT;
+  if (!sugOn() || offlineMode()) { box.innerHTML = ""; box.dataset.for = ""; return; }
+  if (box.dataset.for === name && SUG.name === name && SUG.list.length && $("sgStrip")) return;
+  const strip = () => {
+    box.innerHTML = `<div class="sg-h"><span>Suggested for this playlist</span><button class="sg-refresh" data-re>Refresh</button></div><div class="sg-strip" id="sgStrip"></div>`;
+    box.dataset.for = name;
+    const el = $("sgStrip"), draw = () => { el.innerHTML = SUG.list.map(sgCard).join("") + sgTail(); };
+    draw(); sgEndless(el, draw);
+  };
+  if (SUG.name === name && SUG.list.length) { strip(); return; }
+  box.innerHTML = ""; box.dataset.for = "";
+  const note = setTimeout(() => { if (tok === PV_FOOT && curPl === name && view === "plview")
+    box.innerHTML = `<div class="sg-h"><span>Suggested for this playlist</span></div><div class="sg-wait">Finding suggestions…</div>`; }, 700);
+  const list = await sugLoad(name);
+  clearTimeout(note);
+  if (tok !== PV_FOOT || curPl !== name || view !== "plview") return;
+  if (!list.length) { box.innerHTML = ""; return; }
+  strip();
+}
+async function pkSuggRender(name) {
+  const box = $("pkSugg");
+  if (!sugOn() || offlineMode()) { box.innerHTML = ""; return; }
+  const head = `<div class="pk-sg-h"><span>Suggested <small>· downloads, then joins the playlist</small></span><button class="sg-refresh" data-re>Refresh</button></div>`;
+  if (SUG.name !== name || !SUG.list.length) box.innerHTML = head + `<div class="sg-wait">Finding suggestions…</div>`;
+  const list = await sugLoad(name);
+  if (!$("pickSheet").classList.contains("on")) return;
+  if (!list.length) { box.innerHTML = ""; return; }
+  box.innerHTML = head + `<div class="pk-sg-rows" id="pkRows"></div><div class="pk-sg-h" style="margin-top:12px"><span>From your library</span></div>`;
+  const rows = $("pkRows"), draw = () => { rows.innerHTML = SUG.list.map(sgPill).join("") + sgTail(); };
+  draw(); sgEndless(rows, draw);
+}
+for (const id of ["pvFoot", "pkSugg"]) $(id).addEventListener("click", e => {
+  const a = e.target.closest("[data-sg]"); if (a) { const sg = SUG.list.find(x => x.id === a.dataset.sg); if (sg) sugAdd(sg, SUG.name || curPl); return; }
+  if (e.target.closest("[data-re]")) { sugRefresh(); return; }
+  if (e.target.closest("[data-del]")) { $("pvDelete").click(); return; }
+});
 // ---- listening stats (Settings › Listening stats; on unless switched off) ----
 const statsOn = () => { try { return localStorage.getItem("statsOn") !== "0"; } catch { return true; } };
 const noSizes = () => document.body.classList.contains("no-sizes");

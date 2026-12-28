@@ -137,7 +137,11 @@ object RoverLibrary {
     fun like(file: String): Boolean =
         post("/api/playlist/add", JSONObject().put("name", "Liked Songs").put("files", JSONArray().put(file)).toString())
 
-    fun artUri(file: String): android.net.Uri = android.net.Uri.parse("content://${ArtProvider.AUTHORITY}/song/" + enc(file))
+    // the file's time is part of the address, so a cover you change shows in the car too (not the old one from its memory)
+    fun artUri(file: String): android.net.Uri {
+        val v = try { java.io.File(file).lastModified() / 1000 } catch (_: Exception) { 0L }
+        return android.net.Uri.parse("content://${ArtProvider.AUTHORITY}/song/" + enc(file) + (if (v > 0) "?v=$v" else ""))
+    }
     fun playlistArtUri(name: String): android.net.Uri = android.net.Uri.parse("content://${ArtProvider.AUTHORITY}/playlist/" + enc(name))
 
     fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")

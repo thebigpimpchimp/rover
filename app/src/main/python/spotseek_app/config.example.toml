@@ -48,7 +48,7 @@ max_sample_rate = 96000
 
 # File length must be within this many seconds of the Spotify version
 # (stops you getting radio edits, extended mixes or wrong songs)
-duration_tolerance = 5
+duration_tolerance = 3
 
 # Some files don't report bitrate or length. false = skip them (safer),
 # true = allow them (finds more songs)
