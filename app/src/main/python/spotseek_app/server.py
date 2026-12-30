@@ -24,6 +24,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import engine as eng
+import podcasts as pods
 import spotseek as ss
 
 HOST, PORT = "127.0.0.1", int(os.environ.get("SPOTSEEK_PORT", "8765"))   # the Android app uses its own port
@@ -215,21 +216,15 @@ def foryou(seeds, owned):
         except Exception:
             failed = True
             continue
-    # playlists other people made around the artists you play most (public Deezer playlists: open one to
-    # preview it and download all of it, or just the songs you like)
+    # popular playlists right now (Deezer's chart): open one to preview it and download all of it, or just the songs you like
     try:
-        pls, seen_pl = [], set()
-        for name in seeds[:3]:
-            n = 0
-            for p in dz_get("/search/playlist?" + urllib.parse.urlencode({"q": name, "limit": 10}), 86400).get("data") or []:
-                if p and p.get("id") and p["id"] not in seen_pl and (p.get("nb_tracks") or 0) >= 10:
-                    seen_pl.add(p["id"]); n += 1
-                    pls.append({"id": f"dz:{p['id']}", "name": p.get("title") or "", "owner": (p.get("user") or {}).get("name") or "Deezer",
-                                "image": p.get("picture_medium") or p.get("picture") or "", "total": p.get("nb_tracks") or 0})
-                    if n >= 4:   # up to 4 for each of your top artists
-                        break
+        pls = []
+        for p in dz_get("/chart/0/playlists?limit=20", 6 * 3600).get("data") or []:
+            if p and p.get("id") and (p.get("nb_tracks") or 0) >= 10:
+                pls.append({"id": f"dz:{p['id']}", "name": p.get("title") or "", "owner": (p.get("user") or {}).get("name") or "Deezer",
+                            "image": p.get("picture_medium") or p.get("picture") or "", "total": p.get("nb_tracks") or 0})
         if pls:
-            rows.insert(min(1, len(rows)), {"kind": "playlists", "title": "Playlists for you", "items": pls[:12]})
+            rows.insert(min(1, len(rows)), {"kind": "playlists", "title": "Popular playlists", "items": pls[:12]})
     except Exception:
         failed = True
     try:
@@ -1010,12 +1005,17 @@ class Handler(BaseHTTPRequestHandler):
         p = library_file(name)
         if not p:
             return self.send_error(404)
+        return self.send_path(p)
+
+    def send_path(self, p):
         size = os.path.getsize(p)
         ctype = mimetypes.guess_type(p)[0] or "application/octet-stream"
         if p.lower().endswith(".flac"):
             ctype = "audio/flac"
-        elif p.lower().endswith(".m4a"):
+        elif p.lower().endswith((".m4a", ".mp4", ".aac")):
             ctype = "audio/mp4"
+        elif p.lower().endswith(".mp3"):
+            ctype = "audio/mpeg"
         start, end = 0, size - 1
         rng = self.headers.get("Range")
         if rng and rng.startswith("bytes="):
@@ -1046,6 +1046,183 @@ class Handler(BaseHTTPRequestHandler):
                     left -= len(chunk)
         except (BrokenPipeError, ConnectionResetError):
             pass
+
+    # ---------------------------------------------------------------- podcasts (only when switched on)
+    def pod_stream(self, url):
+        """An episode played straight from the show's server, passed through Rover so seeking works and plain-http
+        feeds play too (Android won't let the page itself fetch those)."""
+        if not url.startswith(("http://", "https://")):
+            return self.send_error(404)
+        hdr = dict(pods.UA)
+        if self.headers.get("Range"):
+            hdr["Range"] = self.headers["Range"]
+        try:
+            r = urllib.request.urlopen(urllib.request.Request(url, headers=hdr), timeout=20)
+        except urllib.error.HTTPError as e:
+            if e.code not in (200, 206):
+                return self.send_error(e.code)
+            r = e
+        except Exception:
+            return self.send_error(502)
+        with r:
+            status = getattr(r, "status", 200)
+            rng = re.match(r"bytes=(\d+)-$", self.headers.get("Range") or "")
+            total = int(r.headers.get("Content-Length") or 0)
+            if status == 200 and rng and total:
+                # the show's server ignored the seek: skip ahead here and answer with just that part, so seeking still works
+                start = min(int(rng.group(1)), total)
+                left = start
+                try:
+                    while left > 0:
+                        got = r.read(min(256 * 1024, left))
+                        if not got:
+                            break
+                        left -= len(got)
+                except Exception:
+                    return self.send_error(502)
+                self.send_response(206)
+                self.send_header("Content-Type", r.headers.get("Content-Type") or "audio/mpeg")
+                self.send_header("Content-Range", f"bytes {start}-{total - 1}/{total}")
+                self.send_header("Content-Length", str(total - start))
+                self.send_header("Accept-Ranges", "bytes")
+            else:
+                self.send_response(status)
+                for h in ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"):
+                    if r.headers.get(h):
+                        self.send_header(h, r.headers[h])
+                if not r.headers.get("Accept-Ranges") and total:
+                    self.send_header("Accept-Ranges", "bytes")
+            self.end_headers()
+            try:
+                while True:
+                    chunk = r.read(64 * 1024)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+
+    def pod_get(self, what, q):
+        if what == "meta":   # lists and your settings: no internet needed, works even with podcasts off
+            return self.send_json({"settings": pods.settings(), "on": pods.on(), "genres": pods.GENRES,
+                                   "countries": pods.COUNTRIES, "langs": pods.LANGS})
+        if not pods.on():
+            return self.send_json({"error": "Podcasts are switched off"}, 404)
+        if what == "home":
+            return self.send_json(pods.home())
+        if what == "show":
+            return self.send_json(pods.show_page(q.get("feed", "")))
+        if what == "charts":
+            shows = pods.lang_filter(pods.charts(q.get("genre", ""), q.get("cc") or None))
+            return self.send_json({"shows": shows[:50], "following": list(pods.follows())})
+        if what == "search":
+            term = q.get("q", "").strip()
+            if not term:
+                return self.send_json({"shows": [], "episodes": []})
+            try:
+                found = pods.search(term)
+            except pods.SearchBusy as e:
+                return self.send_json({"error": str(e)}, 503)
+            if found is None:   # you kept typing: a newer search is on its way
+                return self.send_json({"stale": True})
+            return self.send_json({"shows": found[0], "episodes": found[1], "following": list(pods.follows())})
+        if what == "host":
+            r = pods.host_page(q.get("name", ""))
+            r["following"] = list(pods.follows())
+            return self.send_json(r)
+        if what == "downloads":
+            shows = {f: {"title": x.get("title", ""), "img": bool(x.get("file"))} for f, x in pods._data().get("dlshows", {}).items()}
+            return self.send_json({"episodes": pods.downloads_list(), "bytes": pods.disk_used(), "shows": shows})
+        if what == "dlshow":   # a show's page from what's downloaded (works offline)
+            return self.send_json(pods.dl_show(q.get("feed", "")))
+        if what in ("showimg", "epimg"):   # a show's or a downloaded episode's picture, kept with the downloads
+            p = pods.show_img_path(q.get("feed", "")) if what == "showimg" else pods.ep_img_path(q.get("e", ""))
+            if not p:   # not kept (yet): the picture from the internet, unless offline
+                x = (pods._data()["downloads"].get(q.get("e", "")) or {}) if what == "epimg" else {}
+                u = x.get("image", "")
+                if u and not pods.offline():
+                    self.send_response(302)
+                    self.send_header("Location", u if u.startswith("https://") else "/api/pod/img?u=" + urllib.parse.quote(u, safe=""))
+                    self.end_headers()
+                    return
+                return self.send_error(404)
+            with open(p, "rb") as fh:
+                data = fh.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/jpeg" if data[:3] == b"\xff\xd8\xff" else "image/png" if data[:4] == b"\x89PNG" else "image/jpeg")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "max-age=3600")
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if what == "media":
+            p = pods.downloaded(q.get("e", ""))
+            if not p and pods.offline():
+                return self.send_json({"error": "You're offline. Only downloaded episodes play."}, 503)
+            return self.send_path(p) if p else self.pod_stream(q.get("u", ""))
+        if what == "img":   # a show's picture from a plain-http address
+            u = q.get("u", "")
+            if not u.startswith(("http://", "https://")) or pods.offline():
+                return self.send_error(404)
+            try:
+                with urllib.request.urlopen(urllib.request.Request(u, headers=pods.UA), timeout=12) as r:
+                    data, ctype = r.read(4_000_000), r.headers.get("Content-Type") or "image/jpeg"
+            except Exception:
+                return self.send_error(404)
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Cache-Control", "max-age=604800")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        return self.send_error(404)
+
+    def pod_post(self, what, data):
+        if what == "choose":   # the first-start question: on (starts straight away) or not interested
+            yes = bool(data.get("on"))
+            ch = {"enabled": yes}
+            s = pods.settings()
+            if yes and not s.get("langs") and data.get("lang"):
+                ch["langs"] = [str(data["lang"])[:2].lower()]
+            if yes and not s.get("country") and data.get("country"):
+                ch["country"] = str(data["country"])[:2].lower()
+            pods.save_settings(ch)
+            if yes:
+                pods.start()
+            return self.send_json({"ok": True, "on": pods.on()})
+        if what == "settings":   # switching podcasts on or off takes effect when Rover restarts
+            keep = {k: v for k, v in data.items() if k in pods.DEFAULTS}
+            if "langs" in keep:
+                keep["langs"] = [str(x)[:3].lower() for x in keep["langs"]][:12]
+            s = pods.settings()
+            if "enabled" in keep and keep["enabled"] and not s.get("langs") and data.get("lang"):
+                keep["langs"] = [str(data["lang"])[:2].lower()]
+            if "enabled" in keep and keep["enabled"] and not s.get("country") and data.get("country"):
+                keep["country"] = str(data["country"])[:2].lower()
+            s = pods.save_settings(keep)
+            return self.send_json({"settings": s, "restart": bool(s.get("enabled")) != pods.on()})
+        if not pods.on():
+            return self.send_json({"error": "Podcasts are switched off"}, 404)
+        if what == "follow":
+            pods.follow(data.get("show") or {}, bool(data.get("on")))
+            return self.send_json({"ok": True})
+        if what == "auto":
+            pods.set_auto(data.get("feed", ""), bool(data.get("on")))
+            return self.send_json({"ok": True})
+        if what == "download":
+            pods.download(data.get("ep") or {})
+            return self.send_json({"ok": True})
+        if what == "remove":
+            pods.remove_download(data.get("id", ""))
+            return self.send_json({"ok": True})
+        if what == "played":
+            pods.played(data.get("id", ""), bool(data.get("played", True)))
+            return self.send_json({"ok": True})
+        if what == "delete_all":
+            pods.delete_all_downloads()
+            return self.send_json({"ok": True})
+        return self.send_error(404)
 
     def body(self):
         n = int(self.headers.get("Content-Length") or 0)
@@ -1085,6 +1262,9 @@ class Handler(BaseHTTPRequestHandler):
                     "login_error": (sp.login_result.get("error") if sp else None),
                     "spotify_reconnect": bool(sp and sp.needs_reconnect),
                     "spotify_busy": spotify_busy_text(sp),   # Spotify limiting requests: what to tell you (empty when it isn't)
+                    "pods": {"on": pods.on(), "ask": pods.settings().get("enabled") is None,
+                             "enabled": bool(pods.settings().get("enabled")),
+                             "dl": {k: round(v, 2) for k, v in list(pods.PROGRESS.items())} if pods.on() else {}},
                     **engine().snapshot(),
                 })
             if path == "/api/deezer_home":
@@ -1192,6 +1372,8 @@ class Handler(BaseHTTPRequestHandler):
                                        "storage": engine().library.mode})
             if path == "/api/playlist":
                 return self.send_json({"name": q.get("name", ""), "files": engine().playlist_songs(q.get("name", ""))})
+            if path.startswith("/api/pod/"):
+                return self.pod_get(path[9:], q)
             if path == "/api/song_playlists":   # the song menu's "View inclusions": which playlists have this song
                 return self.send_json({"playlists": engine().playlists_with(q.get("f", ""))})
             if path == "/api/albums":
@@ -1534,6 +1716,8 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         try:
             data = self.body()
+            if path.startswith("/api/pod/"):
+                return self.pod_post(path[9:], data)
             if path == "/api/login":
                 url = spotify().begin_login(return_to="spotseek://login" if ss.IN_APP else APP_URL)
                 return self.send_json({"url": url})
@@ -1601,8 +1785,14 @@ class Handler(BaseHTTPRequestHandler):
                 ss.write_json_atomically(os.path.join(eng.DATA_DIR, "lyrics_dl.json"), {"on": bool(data.get("on"))})
                 return self.send_json({"ok": True, "on": lyrics_dl_on()})
             if path == "/api/offline":   # Settings › Offline mode
-                engine().set_offline(bool(data.get("on")))
-                return self.send_json({"ok": True, "on": engine().offline})
+                # music: on / auto_music; podcasts: pods_on / auto_pods (each optional)
+                kw = {k: bool(data[k]) for k in ("on", "pods_on", "auto_music", "auto_pods") if k in data}
+                if "auto" in data:   # the earlier single choice (off / all / music / pods)
+                    a = str(data.get("auto"))
+                    kw.update(auto_music=a in ("all", "music"), auto_pods=a in ("all", "pods"))
+                engine().set_offline(**kw)
+                e = engine()
+                return self.send_json({"ok": True, "on": e.offline_manual, "pods_on": e.pods_manual, "auto": e.auto_offline})
             if path == "/api/network":
                 # the Android app: the phone switched between Wi-Fi and mobile data
                 engine().set_network(bool(data.get("mobile")))
@@ -1912,6 +2102,9 @@ def main():
     if is_configured(cfg()):
         engine()  # resumes any playlists that were still downloading
     threading.Thread(target=offline_keeper, daemon=True).start()
+    pods.engine_ref = engine
+    if pods.settings().get("enabled"):   # podcasts only run when they're switched on
+        pods.start()
     threading.Thread(target=lyrics_keeper, daemon=True).start()
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     server.daemon_threads = True

@@ -275,6 +275,191 @@
   .hold-tut b { display: block; font-size: calc(13.5px * var(--ts, 1)); font-weight: max(400, calc(650 - var(--wd, 0))); }
   @keyframes tutIn { from { opacity: 0; transform: translateY(-4px); } }
   img.img-bad { visibility: hidden; }   /* a picture that couldn't load: the tile behind shows instead of a broken icon */
+
+  .pd-h { display: flex; align-items: baseline; justify-content: space-between; margin: 22px 0 10px; }
+  .pd-h b { font-size: calc(20px * var(--ts,1)); letter-spacing: -.3px; }
+  .pd-h button { color: var(--dim); font-size: calc(13.5px * var(--ts,1)); }
+  .pd-shelf { display: flex; gap: 12px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 4px; scrollbar-width: none; }
+  .pd-shelf .s { flex: none; width: 112px; position: relative; text-align: left; color: inherit; }
+  .pd-shelf img { width: 112px; height: 112px; border-radius: 8px; object-fit: cover; display: block; }
+  .pd-shelf b { display: block; margin-top: 7px; font-size: calc(13.5px * var(--ts,1)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pd-shelf span { display: block; font-size: calc(12px * var(--ts,1)); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pd-dot { position: absolute; top: 6px; right: 6px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--accent); color: #1a1210; font-size: 11.5px; font-weight: 800; display: grid; place-items: center; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+  .pd-ep { display: flex; gap: 12px; align-items: center; padding: 10px 0; }
+  .pd-ep > img { width: 54px; height: 54px; border-radius: 6px; object-fit: cover; flex: none; }
+  .pd-ep .t { flex: 1; min-width: 0; }
+  .pd-ep .t b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: calc(14.5px * var(--ts,1)); font-weight: 600; line-height: 1.25; }
+  .pd-ep .t > span { display: block; font-size: calc(12.5px * var(--ts,1)); color: var(--dim); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pd-new { color: var(--accent); font-weight: 700; }
+  .pd-prog { height: 3px; border-radius: 2px; background: rgba(255,255,255,.12); margin-top: 7px; overflow: hidden; }
+  .pd-prog i { display: block; height: 100%; background: var(--accent); }
+  /* the same round play button as songs (a tinted circle), with the triangle optically centred */
+  .pd-play { position: relative; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex: none; color: var(--accent2);
+    background: color-mix(in srgb, var(--accent) 14%, transparent) !important; }
+  .pd-play svg { width: 14px; height: 14px; fill: currentColor; stroke: none; margin-left: .5px; }
+  .pd-play.on { background: var(--accent) !important; color: #05070d; }
+  .pd-play.on svg { margin-left: 0; }
+  .pd-dl { width: 34px; height: 38px; display: grid; place-items: center; flex: none; color: var(--dim); }
+  .pd-dl svg { width: 20px; height: 20px; }
+  .pd-dl.ok { color: var(--ok); }
+  .pd-done { color: var(--dim); font-size: calc(12px * var(--ts,1)); }
+  /* show page A */
+  .pd-sh { display: flex; gap: 16px; align-items: flex-end; margin-top: 8px; }
+  .pd-sh img { width: 132px; height: 132px; border-radius: 10px; object-fit: cover; box-shadow: 0 14px 34px rgba(0,0,0,.5); flex: none; }
+  .pd-sh h2 { margin: 0 0 4px; font-size: calc(23px * var(--ts,1)); letter-spacing: -.4px; line-height: 1.15; }
+  .pd-sh .by { color: var(--dim); font-size: calc(14px * var(--ts,1)); }
+  .pd-btns { display: flex; gap: 10px; align-items: center; margin: 16px 0 6px; }
+  .pd-pill { padding: 8px 16px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,.3); font-weight: 600; font-size: calc(14px * var(--ts,1)); color: #fff; }
+  .pd-pill.acc { background: var(--accent); border-color: var(--accent); color: #1a1210; }
+  .pd-desc { color: var(--dim); font-size: calc(14px * var(--ts,1)); line-height: 1.45; margin: 12px 0 4px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .pd-pop { position: absolute; z-index: 30; min-width: 150px; padding: 6px; border-radius: 16px; background: color-mix(in srgb, var(--card2) 92%, transparent);
+    backdrop-filter: blur(16px); box-shadow: 0 12px 34px rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.08); display: flex; flex-direction: column; }
+  .pd-pop button { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 10px; color: #fff; text-align: left;
+    font-size: calc(15px * var(--ts,1)); font-variant-numeric: tabular-nums; }
+  .pd-pop button.on { color: var(--accent); }
+  .pd-pop button svg.i { width: 16px; height: 16px; }
+  .pd-pop .keep { justify-content: flex-start; border-top: 1px solid rgba(255,255,255,.08); margin-top: 4px; border-radius: 0 0 10px 10px; font-size: calc(13px * var(--ts,1)); color: var(--dim); }
+  .pd-pop .keep.on { color: var(--accent); }
+  /* the episode's picture beside its title (Settings › Podcasts › Episode pictures) */
+  .pd-epa { display: flex; gap: 12px; align-items: center; }
+  .pd-epa + p { margin-top: 8px !important; }
+  .pd-epa > img { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; flex: none; background: var(--card2); -webkit-user-drag: none; -webkit-touch-callout: none; user-select: none; }
+  .pd-epa .t { flex: 1; min-width: 0; }
+  .pd-epa .t b { margin: 2px 0 0; }
+  #podZoom { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.88); display: grid; place-items: center; padding: 24px; animation: pzIn .18s ease-out; }
+  #podZoom img { width: min(92vw, 520px); aspect-ratio: 1; object-fit: cover; border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  @keyframes pzIn { from { opacity: 0; transform: scale(.96); } }
+  .pd-row2 { padding: 14px 0; border-top: 1px solid rgba(255,255,255,.07); }
+  .pd-row2 .d { color: var(--dim); font-size: calc(12.5px * var(--ts,1)); }
+  .pd-row2 b { display: block; margin: 3px 0 4px; font-size: calc(15.5px * var(--ts,1)); font-weight: 650; line-height: 1.25; }
+  .pd-row2 p { margin: 0; color: var(--dim); font-size: calc(13.5px * var(--ts,1)); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .pd-acts { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+  .pd-acts .grow { flex: 1; }
+  .pd-stream { display: inline-flex; align-items: center; gap: 8px; padding: 6px 13px 6px 9px; border-radius: 999px; background: rgba(255,255,255,.09); font-weight: 600; font-size: calc(13px * var(--ts,1)); color: #fff; }
+  .pd-stream svg { width: 13px; height: 13px; fill: currentColor; stroke: none; }
+  .pd-stream.acc { background: var(--accent); color: #1a1210; }
+  .pd-stream .bar { width: 34px; height: 3px; border-radius: 2px; background: rgba(0,0,0,.25); overflow: hidden; }
+  .pd-stream .bar i { display: block; height: 100%; background: currentColor; }
+  .pd-icob { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid rgba(255,255,255,.3); color: #fff; position: relative; }
+  .pd-icob svg { width: 19px; height: 19px; }
+  .pd-icob.on { border-color: var(--accent); color: var(--accent); }
+  .pd-icob.on::after { content: ""; position: absolute; right: 1px; top: 1px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg, #0b0708); }
+  .pd-hosts { display: flex; gap: 10px; overflow-x: auto; margin: 0 -16px; padding: 0 16px; scrollbar-width: none; }
+  .pd-host { display: flex; align-items: center; gap: 9px; padding: 6px 14px 6px 6px; border-radius: 999px; background: var(--card); flex: none; color: #fff; }
+  .pd-host i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: 13px; color: #1a1210; }
+  .pd-host b { font-size: calc(13.5px * var(--ts,1)); font-weight: 600; }
+  .pd-host span { display: block; font-size: 11.5px; color: var(--dim); }
+  .pd-sel { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; background: var(--card); font-weight: 600; font-size: calc(13.5px * var(--ts,1)); color: #fff; }
+  .pd-sel svg { width: 14px; height: 14px; }
+  .pd-charthead { display: flex; gap: 8px; align-items: center; margin: 4px 0 2px; }
+  .pd-entry { display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 14px; background: var(--card); margin-top: 8px; color: inherit; width: 100%; text-align: left; }
+  .pd-entry .ic { width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); flex: none; }
+  .pd-entry .ic svg { width: 22px; height: 22px; }
+  .pd-entry .t { flex: 1; } .pd-entry b { display: block; font-weight: 650; } .pd-entry span { color: var(--dim); font-size: calc(12.5px * var(--ts,1)); }
+  .pd-entry > svg { width: 18px; height: 18px; color: var(--dim); transform: rotate(-90deg); }
+  .pd-why { font-size: calc(12px * var(--ts,1)); color: var(--dim); margin: -4px 0 8px; }
+  .pd-chip { padding: 8px 14px; border-radius: 999px; background: var(--card); font-size: calc(13.5px * var(--ts,1)); font-weight: 600; white-space: nowrap; color: #fff; }
+  .pd-chip.on { background: var(--accent); color: #1a1210; }
+  .pd-chips { display: flex; gap: 8px; overflow-x: auto; margin: 4px -16px 6px; padding: 0 16px; scrollbar-width: none; }
+  .pd-rank { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
+  .pd-rank .n { width: 22px; text-align: center; color: var(--dim); font-weight: 700; flex: none; }
+  .pd-rank img { width: 52px; height: 52px; border-radius: 6px; object-fit: cover; }
+  .pd-rank .t { flex: 1; min-width: 0; }
+  .pd-rank .t b { display: block; font-weight: 600; font-size: calc(14.5px * var(--ts,1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pd-rank .t span { display: block; color: var(--dim); font-size: calc(12.5px * var(--ts,1)); }
+  .pd-follow { padding: 6px 13px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,.3); font-size: calc(13px * var(--ts,1)); font-weight: 600; color: #fff; flex: none; }
+  .pd-follow.on { border-color: transparent; background: rgba(255,255,255,.1); color: var(--dim); }
+  
+  /* podcasts: buttons are real buttons here */
+  #v-pods, #v-podsub { padding-bottom: 150px; }
+  .pd-h button, .pd-shelf .s, .pd-host, .pd-sel, .pd-chip, .pd-follow, .pd-pill, .pd-icob, .pd-play, .pd-dl, .pd-stream, .pd-entry { font: inherit; background-color: transparent; }
+  .pd-h button { font-size: calc(13.5px * var(--ts,1)); }
+  .pd-chip { background: var(--card); } .pd-chip.on { background: var(--accent); }
+  .pd-sel { background: var(--card); } .pd-host { background: var(--card); } .pd-entry { background: var(--card); }
+  .pd-stream { background: rgba(255,255,255,.09); } .pd-stream.acc { background: var(--accent); }
+  .pd-pill.acc { background: var(--accent); }
+  .pd-follow.on { background: rgba(255,255,255,.1); }
+  .pd-ep, .pd-rank, .pd-row2 { cursor: pointer; }
+  .pd-welcome { padding: 18px 16px; border-radius: 14px; background: var(--card); margin-top: 14px; }
+  .pd-welcome b { display: block; font-size: calc(16px * var(--ts,1)); } .pd-welcome span { color: var(--dim); font-size: calc(13.5px * var(--ts,1)); }
+  .pd-avatar { width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center; color: #1a1210; font-size: 34px; font-weight: 800; flex: none; }
+  .pd-desc.open, .pd-row2 p.open { -webkit-line-clamp: unset; }
+  /* "… more" at the end of the last line, only when the text is cut off; tap to see it all, tap again to fold it */
+  [data-pexp] { position: relative; cursor: pointer; }
+  [data-pexp] .xm { display: none; }
+  [data-pexp].can:not(.open) .xm { display: block; position: absolute; right: 0; bottom: 0; padding-left: 14px; background: linear-gradient(90deg, transparent, var(--bg) 10px);
+    color: color-mix(in srgb, #fff 55%, var(--dim)); font-weight: max(300, calc(650 - var(--wd, 0))); }
+  .pd-dl .spin { margin: 0; }
+  .pd-ring { position: relative; border: 0 !important; background: none !important; }
+  .pd-play.pd-ring { background: color-mix(in srgb, var(--accent) 14%, transparent) !important; }
+  .pd-play.pd-ring::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; pointer-events: none;
+    background: conic-gradient(var(--accent2) calc(var(--pp, 0) * 1%), color-mix(in srgb, var(--accent) 22%, transparent) 0);
+    -webkit-mask: radial-gradient(circle, transparent 17px, #000 17.5px); mask: radial-gradient(circle, transparent 17px, #000 17.5px); }
+  .pd-play.pd-ring.wait::after { background: conic-gradient(var(--accent2) 25%, color-mix(in srgb, var(--accent) 22%, transparent) 0); animation: pdSpin2 1.1s linear infinite; }
+  @keyframes pdSpin2 { to { rotate: 360deg; } }
+  .pd-ring svg:not(.i) { position: absolute; left: 50%; top: 50%; translate: -50% -50%; rotate: -90deg; fill: none; overflow: visible; }
+  .pd-ring .bg { stroke: rgba(255,255,255,.22); stroke-width: 1.6; }
+  .pd-ring .fg { stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; transition: stroke-dashoffset .5s linear; }
+  .pd-dl.pd-ring .bg, .pd-dl.pd-ring .fg { stroke-width: 2; }
+  .pd-ring.wait svg:not(.i) { animation: pdSpin 1.1s linear infinite; }   /* just starting (or the size isn't known yet) */
+  @keyframes pdSpin { to { rotate: 270deg; } }
+  .pd-ring .dn { width: 16px !important; height: 16px !important; color: var(--accent2); margin: 0 !important; fill: none; stroke: currentColor; }
+  /* Downloads page */
+  .pd-dlshow { display: flex; gap: 12px; align-items: center; padding: 16px 0 6px; cursor: pointer; }
+  .pd-dlshow img { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; flex: none; background: var(--card2); }
+  .pd-dlshow .t { flex: 1; min-width: 0; } .pd-dlshow b { display: block; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pd-dlshow span { color: var(--dim); font-size: calc(12.5px * var(--ts,1)); }
+  .pd-dlshow > svg { width: 18px; height: 18px; color: var(--dim); transition: rotate .2s; }
+  .pd-dlshow.open > svg { rotate: 180deg; }
+  .pd-count { color: var(--dim); font-weight: 400; font-size: .7em; margin-left: 4px; }
+  .pd-sortbtn { display: inline-flex; align-items: center; gap: 3px; }
+  .pd-sortbtn svg { width: 15px; height: 15px; }
+  .pd-moreeps { text-align: center; color: var(--dim); padding: 18px 0; font-size: calc(13px * var(--ts,1)); }
+  .pd-flash { animation: pdFlash 1.8s ease-out; border-radius: 12px; }
+  @keyframes pdFlash { 0%, 30% { background: color-mix(in srgb, var(--accent) 18%, transparent); } 100% { background: transparent; } }
+  .pd-epp { padding-top: 6px; }
+  .pd-epp > img { display: block; width: min(62vw, 240px); aspect-ratio: 1; object-fit: cover; border-radius: 16px; margin: 6px auto 16px; background: var(--card2); box-shadow: 0 16px 40px rgba(0,0,0,.4); }
+  .pd-eppshow { display: block; margin: 0 auto; color: var(--accent); font: inherit; font-size: calc(14px * var(--ts,1)); background: none; text-align: center; width: 100%; }
+  .pd-epp h2 { text-align: center; margin: 6px 0 4px; font-size: calc(21px * var(--ts,1)); line-height: 1.25; }
+  .pd-epp .d { text-align: center; color: var(--dim); font-size: calc(13px * var(--ts,1)); }
+  .pd-epp .pd-acts { margin-top: 14px; }
+  .pd-eppdesc { color: var(--dim); font-size: calc(14.5px * var(--ts,1)); line-height: 1.5; margin: 16px 0 0; white-space: pre-line; }
+  .pd-offnote { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--card); color: var(--dim); font-size: calc(13px * var(--ts,1)); }
+  .pd-offnote svg { width: 16px; height: 16px; color: var(--accent); flex: none; }
+  .pd-seg { display: flex; gap: 8px; margin: 12px 0 4px; }
+  .pd-seg button { flex: 1; height: 40px; border-radius: 999px; font: inherit; font-size: calc(14.5px * var(--ts,1)); font-weight: max(300, calc(600 - var(--wd, 0))); color: #fff;
+    background: var(--card); display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .pd-seg button.on { background: var(--accent); color: #1a1210; }
+  .pd-seg button svg { width: 17px; height: 17px; }
+  .pd-seg button i { font-style: normal; font-size: calc(12px * var(--ts,1)); opacity: .75; }
+  .pd-tile { width: 112px; height: 112px; border-radius: 8px; display: flex; flex-direction: column; justify-content: flex-end; padding: 10px; overflow: hidden; position: relative;
+    background: linear-gradient(150deg, color-mix(in srgb, var(--g, var(--accent)) 85%, #000), color-mix(in srgb, var(--g, var(--accent)) 40%, #000)); }
+  .pd-tile em { font-style: normal; font-weight: 750; font-size: calc(15px * var(--ts,1)); line-height: 1.15; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.35); }
+  .pd-tile.top { background: linear-gradient(150deg, var(--accent), color-mix(in srgb, var(--accent) 35%, #000)); }
+  .pd-tile.top svg { position: absolute; top: 12px; left: 12px; width: 30px; height: 30px; color: #fff; }
+  .pd-shelf .s > span.pd-tile { display: flex; font-size: inherit; color: inherit; }
+  .pd-newmore { margin-left: 0 !important; } .pd-newmore svg { rotate: 0deg !important; }
+  .pd-dlmore { display: flex; align-items: center; gap: 4px; margin: 2px 0 8px 52px; padding: 8px 0; color: var(--accent); font: inherit; font-size: calc(14px * var(--ts,1)); background: none; }
+  .pd-dlmore svg { width: 16px; height: 16px; rotate: -90deg; }
+  /* the player while an episode plays: speed, back, forward, sleep */
+  .pd-skip { position: relative; display: inline-grid; place-items: center; }
+  /* fine lines and light numbers: the first versions (2 px lines, extra-bold numbers) looked heavy */
+  #fp .fp-ctrl #fpPrev .pd-skip svg.i, #fp .fp-ctrl #fpNext .pd-skip svg.i { width: 38px; height: 38px; stroke-width: 1.25; }   /* the same size in every style */
+  .pd-skip em { position: absolute; font-style: normal; font-size: 12px; font-weight: max(300, calc(650 - var(--wd, 0))); font-variant-numeric: tabular-nums; letter-spacing: -.2px; line-height: 1; top: 50%; left: 50%; transform: translate(-50%, calc(-50% + .04em)); }
+  /* speed: the number and a small arrow (it opens a drop-down) */
+  .pd-rate { display: inline-flex; align-items: center; gap: 1px; color: inherit; font-style: normal; font-size: calc(18px * var(--ts,1)); font-weight: max(300, calc(600 - var(--wd, 0)));
+    font-variant-numeric: tabular-nums; letter-spacing: -.2px; white-space: nowrap; }
+  .pd-rate svg { width: 15px !important; height: 15px !important; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
+  .fp-tog .t-shuf .pd-rate { font-size: calc(14px * var(--ts,1)); }
+  /* podcasts: no repeat anywhere; the queue button takes its place (Pills keeps its queue button on the cover) */
+  body.pod-mode #fp #fpRepeat, body.pod-mode #fp .t-rep { display: none !important; }
+  body.pod-mode:not(.fpv-pills) #fp:not(.det) #fpQueueBtn { display: grid !important; }
+  body.pod-mode #fp .t-shuf { color: #fff !important; box-shadow: none !important; opacity: 1 !important; }   /* the speed, never shown as 'off' */
+  body.pod-mode .fp-lyr, body.pod-mode #fpLyrX, body.pod-mode [data-fp="lyrics"], body.pod-mode .t-lyr { display: none !important; }
+  /* Settings › Podcasts */
+  #podSec button.row, button#offAutoRow { width: 100%; text-align: left; background: none; border-radius: 0; font: inherit; color: inherit; }
+  #podSec .pod-v, #offAutoRow .pod-v { flex: none; max-width: 48%; text-align: right; }
+  .pod-restart { justify-content: space-between; gap: 12px; }
   .sv-tick { color: var(--ok); } .sv-tick svg { stroke-width: 2.4; }
   #ppTracks .trk, #searchRes .trk, #searchRes .top-result.song, #popList .trk, #alTracks .trk { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   /* holding a song: it fills with the theme colour from the left; when the menu opens it flashes once */
@@ -1316,6 +1501,9 @@ body[data-pgs="a"] .ph .ph-fab .i { width: 18px; height: 18px; transform: none; 
     & #fpRepeat { display: none; }
   }
   body.fpv-split:not(.lyr-on) #fp:not(.det) .fp-next { display: flex; margin-top: 16px; }
+  body.fpv-split.pod-mode #fp:not(.det) .fp-art { justify-content: center; align-items: flex-start; max-height: none; flex: 0 0 auto; height: calc(min(80cqw, 300px) + 16px); }
+  body.fpv-split.pod-mode #fp:not(.det) .fp-speccol { display: none; }   /* song quality: nothing to show for an episode */
+  body.fpv-split.pod-mode #fp:not(.det) .fp-cw { width: min(80cqw, 300px); height: auto; aspect-ratio: 1; }
 
   /* D · Cinema: the cover fills the screen and everything sits, centred, over its fading bottom */
   body.fpv-cinema #fp:not(.det) {
@@ -1421,6 +1609,7 @@ body[data-pgs="a"] .ph .ph-fab .i { width: 18px; height: 18px; transform: none; 
     & .fp-lyr { text-align: center; padding-left: 42px; }
   }
   body.fpv-stack #fp:not(.det) .fp-ctrl { margin-bottom: 14px; }
+  body.fpv-stack.pod-mode #fp:not(.det) .fp-ctrl { margin-bottom: 76px; }   /* no Up next card for an episode: the controls sit where they do for songs */
 
   /* G · Sheet: the cover floats over its own blur, with the controls on a sheet at the bottom */
   body.fpv-sheet #fp:not(.det) {
@@ -1561,6 +1750,11 @@ body[data-pgs="a"] .ph .ph-fab .i { width: 18px; height: 18px; transform: none; 
   <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="19" r="1.3"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-pod" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"/></symbol>
+  <symbol id="i-skipb" viewBox="0 0 24 24"><path d="M12 4.6a7.4 7.4 0 1 1-6.4 3.7"/><path d="M13.9 2.7 12 4.6l1.9 1.9"/></symbol>
+  <symbol id="i-skipf" viewBox="0 0 24 24"><path d="M12 4.6a7.4 7.4 0 1 0 6.4 3.7"/><path d="M10.1 2.7 12 4.6l-1.9 1.9"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2" fill="currentColor"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z"/></symbol>
   <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5v14l10-7zM16 5h3v14h-3z"/></symbol>
@@ -1638,6 +1832,25 @@ body[data-pgs="a"] .ph .ph-fab .i { width: 18px; height: 18px; transform: none; 
       <p class="help" style="text-align:center;margin-top:14px">Rover only reads from Spotify. It can't change anything in your account.</p>
     </div>
   </section>
+
+  <!-- podcasts: asked once (first start, or the first update that has them) -->
+  <section id="v-podask" class="hidden">
+    <div class="choose">
+      <h2>New: podcasts</h2>
+      <p class="muted">Rover can now stream and download podcasts too. It's optional, and if you don't want it, it stays completely switched off.</p>
+      <button class="opt-card" id="podYes" type="button"><span class="oc-ico"><svg><use href="#i-pod"/></svg></span>
+        <span class="t"><b>Turn on podcasts</b><span>Adds a Podcasts tab. Follow shows, stream episodes or download them for offline.</span></span>
+        <svg class="oc-chev"><use href="#i-chev"/></svg></button>
+      <button class="opt-card" id="podNo" type="button"><span class="oc-ico"><svg><use href="#i-x"/></svg></span>
+        <span class="t"><b>Not interested</b><span>No Podcasts tab, and nothing to do with podcasts runs in the background.</span></span>
+        <svg class="oc-chev"><use href="#i-chev"/></svg></button>
+      <p class="help" style="text-align:center;margin-top:14px">You can change this later in Settings.</p>
+    </div>
+  </section>
+
+  <!-- podcasts (only when switched on): the tab, and its pages (a show, top podcasts, a host, search, downloads) -->
+  <section id="v-pods" class="hidden"></section>
+  <section id="v-podsub" class="hidden"></section>
 
   <!-- Spotify playlists -->
   <section id="v-playlists" class="hidden">
@@ -1979,13 +2192,34 @@ body[data-pgs="a"] .ph .ph-fab .i { width: 18px; height: 18px; transform: none; 
         </button>
     </div>
     </div>
+    <div class="set-sec" data-sec="podcasts" id="podSec">
+    <div class="sec-title">Podcasts</div>
+    <div class="card">
+      <div class="row"><div class="lbl">Podcasts<small class="keep" id="podSub"></small></div><label class="switch"><input type="checkbox" id="podOn"><span></span></label></div>
+      <div class="row pod-restart hidden" id="podRestart"><span class="muted small" id="podRestartTxt"></span><button class="btn sm primary" id="podRestartBtn" type="button">Restart now</button></div>
+      <div class="row pod-row hidden" id="podRmRow"><div class="lbl">Delete episodes once finished<small>A downloaded episode is deleted when you finish it.</small></div><label class="switch"><input type="checkbox" id="podRm"><span></span></label></div>
+      <div class="row pod-row hidden"><div class="lbl">Offline mode<small>For podcasts. Only downloaded episodes play, and nothing is fetched.</small></div><label class="switch"><input type="checkbox" id="podOffOn"><span></span></label></div>
+      <div class="row pod-row hidden"><div class="lbl">Go offline on mobile data<small class="keep hidden" id="podOffNow">On now: you're on mobile data.</small></div><label class="switch"><input type="checkbox" id="podOffAuto"><span></span></label></div>
+      <button class="row pod-row hidden" id="podStyle" type="button"><div class="lbl">Player style<small>The full-screen player while a podcast plays.</small></div><span class="muted small pod-v" id="podStyleV"></span></button>
+      <div class="row pod-row hidden"><div class="lbl">Episode pictures<small>Beside each episode on a show's page. Hold one to see it bigger.</small></div><label class="switch"><input type="checkbox" id="podEpArt"><span></span></label></div>
+      <button class="row pod-row hidden" id="podLangs" type="button"><div class="lbl">Languages<small>Only shows in these languages appear in charts, search and suggestions.</small></div><span class="muted small pod-v" id="podLangsV"></span></button>
+      <button class="row pod-row hidden" id="podCountry" type="button"><div class="lbl">Charts country</div><span class="muted small pod-v" id="podCountryV"></span></button>
+      <button class="row pod-row hidden" id="podNet" type="button"><div class="lbl">Download new episodes<small>For shows set to download automatically.</small></div><span class="muted small pod-v" id="podNetV"></span></button>
+      <button class="row pod-row hidden" id="podKeep" type="button"><div class="lbl">Keep downloaded episodes</div><span class="muted small pod-v" id="podKeepV"></span></button>
+      <button class="row pod-row hidden" id="podRateDef" type="button"><div class="lbl">Default speed<small>Shows you've given their own speed keep it.</small></div><span class="muted small pod-v" id="podRateDefV"></span></button>
+      <button class="row pod-row hidden" id="podSkipB" type="button"><div class="lbl">Skip back</div><span class="muted small pod-v" id="podSkipBV"></span></button>
+      <button class="row pod-row hidden" id="podSkipF" type="button"><div class="lbl">Skip forward</div><span class="muted small pod-v" id="podSkipFV"></span></button>
+      <button class="row pod-row hidden" id="podDel" type="button"><div class="lbl">Delete downloaded episodes<small id="podDelV"></small></div></button>
+    </div>
+    </div>
     <div class="set-sec" data-sec="downloads">
     <div class="sec-title">Downloads</div>
     <div class="card">
       <div class="row" id="offlineRow">
-        <div class="lbl">Offline mode<small class="keep">Pauses downloads, sharing and online lookups. Queued downloads resume when you turn it off.</small></div>
+        <div class="lbl">Offline mode<small class="keep"><span id="offForMusic" class="hidden">For music. </span>Pauses downloads, sharing and online lookups. Queued downloads resume when you turn it off.</small></div>
         <label class="switch"><input type="checkbox" id="offlineOn"><span></span></label>
       </div>
+      <div class="row" id="offAutoRow"><div class="lbl">Go offline on mobile data<small class="keep hidden" id="offAutoNow">On now: you're on mobile data.</small></div><label class="switch"><input type="checkbox" id="offAutoOn"><span></span></label></div>
     </div>
     <div class="card simp-only">
       <div class="field" style="margin:0">
@@ -2492,6 +2726,7 @@ const SET_KW = {
   fSimpleQ: "quality bitrate flac mp3 lossless best good smaller files",
   fSched: "time night overnight hours schedule timer when",
   offlineOn: "offline airplane aeroplane flight no internet slow connection data stop pause downloads mode",
+  offAutoRow: "offline mobile data cellular 4g 5g roaming automatic save data music",
   fWifi: "wifi wireless mobile data cellular network 4g 5g",
   fPar: "parallel simultaneous concurrent at once many several",
   fMinSpd: "speed slow fast kbps download minimum",
@@ -2767,7 +3002,7 @@ function applyLook() {
   }
   if (document.getElementById("lyricsOn")) { $("lyricsOn").checked = lyr; $("lyricsOn").onchange = () => { try { localStorage.setItem("lyrics", $("lyricsOn").checked ? "1" : "0"); } catch {} applyLook(); }; }
   if (lyr && !wasLyr && typeof player !== "undefined" && player.file) setTimeout(() => loadLyrics(player.file));
-  for (const [k] of FPV) document.body.classList.toggle("fpv-" + k, fpv === k);
+  fpvApply();
   if (document.getElementById("playerStyle")) chipsOne($("playerStyle"), FPV, fpv, v => { try { localStorage.setItem("playerStyle", v); } catch {} applyLook(); });
   if (document.getElementById("pageStyle")) chipsOne($("pageStyle"), PGS, pageStyle(), v => { try { localStorage.setItem("pageStyle", v); } catch {} pageHeads(); });
   let ls = "a"; try { ls = localStorage.getItem("listStyle") || "a"; } catch {}
@@ -2875,7 +3110,8 @@ function setTint(src, forView) {
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ico = (n, st = "") => `<svg class="i" style="${st}"><use href="#i-${n}"/></svg>`;
 const ART_V = {};   // a cover you changed: a new address so the old picture isn't shown from memory
-const artUrl = f => "/art?f=" + encodeURIComponent(f) + (ART_V[f] ? "&v=" + ART_V[f] : "");
+const POD_META = {};   // episodes being played stand in for files as "pod:<id>"
+const artUrl = f => f && f.startsWith("pod:") ? podArt(POD_META[f] || {id: f.slice(4)}) : "/art?f=" + encodeURIComponent(f) + (ART_V[f] ? "&v=" + ART_V[f] : "");
 const artistUrl = (name, id) => "/artist-art?name=" + encodeURIComponent(name || "") + (id ? "&id=" + encodeURIComponent(id) : "");
 const imgOr = (src, cls = "art") => `<img src="${esc(src)}" loading="lazy" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'${cls}',innerHTML:'♪'}))">`;
 const LOSSLESS = ["flac","alac","wav","aiff","aif","ape","wv"];
@@ -3017,15 +3253,15 @@ function show(v) {
   for (const s of document.querySelectorAll("main > section")) s.classList.toggle("hidden", s.id !== "v-" + v);
   if (!TINT_VIEWS.includes(v)) document.body.classList.remove("tinted");
   if (v === "liked") setTint("hsl(248 45% 42%)", "liked");   // the Liked Songs cover's purple
-  const sub = ["settings", "stats", "job", "plview", "artist", "lalbum", "sartist", "salbum", "liked", "ppv", "cpl"].includes(v);
-  const noTabs = ["settings", "stats", "offline", "setup", "login"].includes(v);
+  const sub = ["settings", "stats", "job", "plview", "artist", "lalbum", "sartist", "salbum", "liked", "ppv", "cpl", "podsub"].includes(v);
+  const noTabs = ["settings", "stats", "offline", "setup", "login", "podask"].includes(v);
   document.body.classList.toggle("notabs", noTabs);
   $("tabs").classList.toggle("hidden", noTabs);
   for (const b of $("tabs").children) b.classList.toggle("on", b.dataset.tab === tab);
   $("backBtn").classList.toggle("hidden", !sub);
   $("settingsBtn").classList.toggle("hidden", v === "settings" || v === "offline");
   $("titleText").textContent = v === "settings" ? "Settings" : v === "stats" ? "Listening stats" : v === "plview" ? "" : ["artist", "sartist", "salbum", "liked", "ppv"].includes(v) ? "" : "";
-  $("title").querySelector(".dot").classList.toggle("hidden", ["settings", "stats", "plview", "artist", "lalbum", "sartist", "salbum", "liked", "ppv"].includes(v));
+  $("title").querySelector(".dot").classList.toggle("hidden", ["settings", "stats", "plview", "artist", "lalbum", "sartist", "salbum", "liked", "ppv", "podsub"].includes(v));
   window.scrollTo(0, 0);
   if (v === "settings") loadSettings();
   if (v !== "settings" && v !== "stats" && ALBUM_RETRY) {   // back from changing settings for an album that was waiting: look again
@@ -3034,7 +3270,8 @@ function show(v) {
   }
   if (v === "stats") { statSave(true); if (!lib) loadLibrary(); renderStats(); }
   if (v === "playlists") { if (!playlists) loadPlaylists(); else { renderGrid(); refreshSavedCounts(); } renderBanners(); }
-  if (v === "albums") { renderBanners(); if (!$("albumQ").value.trim()) loadForYou(); }   // no keyboard popping up over For you
+  if (v === "albums") { renderBanners(); if (!$("albumQ").value.trim()) loadForYou(); }
+  if (v === "pods") { POD.stack = []; podHome(); }   // no keyboard popping up over For you
   if (v === "library") {
     // plays since you were last here go into the order now, in the same frame the page appears (redrawn only if it changed)
     if (lib && libOrderChanged()) { LIB_RESORT = true; renderLibrary(); }
@@ -3048,6 +3285,7 @@ function show(v) {
 for (const b of $("tabs").children) b.onclick = () => show(b.dataset.tab);
 $("settingsBtn").onclick = () => show("settings");
 $("backBtn").onclick = () => {
+  if (view === "podsub") { podBack(); return; }
   if (view === "settings") { view = null; route(); if (!view || TABS.includes(view)) show(TABS.includes(prevView) ? prevView : tab); }
   else if (view === "plview" || view === "artist" || view === "lalbum") {   // back to where you came from (Search, say), not always Library
     const o = subOrigin; subOrigin = null;
@@ -3068,8 +3306,9 @@ function route() {
   if (view === "settings") return;
   if (!state.configured) return show("setup");
   if (!state.logged_in && !state.spotify_skip) { $("loginErr").textContent = state.login_error || ""; return show("login"); }
+  if (state.pods && state.pods.ask) { if (view !== "podask") show("podask"); return; }   // podcasts: asked once
   if (view === "job") return renderJob();
-  if (!view || ["setup", "login", "offline"].includes(view)) return show(tab);
+  if (!view || ["setup", "login", "offline", "podask"].includes(view)) return show(tab);
   if (view === "playlists" || view === "albums") renderBanners();
 }
 let lastPollErr = "", pollFails = 0;
@@ -3099,14 +3338,15 @@ async function poll() {
     if (++pollFails >= 3 || !state) state = null;
   }
   if (!state) showOfflineWhy();
-  if (state) { const off = !!(state.network && state.network.offline); document.body.classList.toggle("offline-mode", off); if ($("offlineOn")) $("offlineOn").checked = off; }
+  if (state) { const off = !!(state.network && state.network.offline); document.body.classList.toggle("offline-mode", off); if ($("offlineOn")) $("offlineOn").checked = !!(state.network && (state.network.offline_manual ?? off)); offAutoPaint(); }
   if (state && !autoTipQueued) { autoTipQueued = true; setTimeout(maybeAutoTip, 1500); }
   if (state) {   // a download finished or was removed: update the playlist cards' counts
     const sig = state.counts_ver + "#" + jobs().map(j => `${j.id}:${j.ok}:${j.skipped}:${j.phase}`).join("|");
     if (sig !== countsSig) { countsSig = sig; refreshSavedCounts(); }
   }
+  if (state) podOnState();
   route();
-  const fast = state && (jobs().some(isActive) || view === "job");
+  const fast = state && (jobs().some(isActive) || view === "job" || (state.pods && Object.keys(state.pods.dl || {}).length && String(view).startsWith("pod")));
   setTimeout(poll, fast ? 1000 : 4000);
 }
 
@@ -3130,11 +3370,18 @@ $("scrim").onclick = closeSheets;
 // whatever is open on top (a sheet, the full-screen player, a question, a menu): only it scrolls, never the page behind
 (() => {
   const tops = ["scrim", "fp", "ask", "ddScrim"].map(id => document.getElementById(id)).filter(Boolean);
-  let was = null;
-  const sync = () => {
-    const on = tops.some(e => e.classList.contains("on"));
+  let was = null, later = 0;
+  const apply = on => {
     document.documentElement.classList.toggle("sheet-lock", on);
     if (on !== was) { was = on; try { const A = window.SpotseekAndroid; if (A && A.scrollLock) A.scrollLock(on); } catch {} }   // no phantom scroll bar while covered
+  };
+  // locking the page re-lays out everything on Android, and doing it while the full player (or a sheet) is
+  // still sliding in made the bottom bar vanish for a frame or two: lock once it has slid in, unlock at once
+  const sync = () => {
+    const on = tops.some(e => e.classList.contains("on"));
+    clearTimeout(later);
+    if (!on) apply(false);
+    else if (!document.documentElement.classList.contains("sheet-lock")) later = setTimeout(() => apply(tops.some(e => e.classList.contains("on"))), 320);
   };
   const mo = new MutationObserver(sync);
   for (const e of tops) mo.observe(e, {attributes: true, attributeFilter: ["class"]});
@@ -5457,6 +5704,7 @@ const player = {queue: [], i: -1, file: null};
 function shuffle(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 const baseName = p => p.split("/").pop();
 function songInfo(f) {
+  if (f && f.startsWith("pod:")) { const e = POD_META[f] || {}; return {title: e.title || "Episode", artist: e.show || "", album: e.show || "", ext: ""}; }
   const s = lib && lib.songs.find(x => x.file === f);
   if (s) return s;
   const stem = baseName(f).replace(/\.[^.]+$/, ""); const k = stem.indexOf(" - ");
@@ -5549,9 +5797,12 @@ function playAt(i, opts = {}) {
   if (i < 0 || i >= player.queue.length) { audio.pause(); return; }
   if (player.added && i > player.i && player.i >= 0) player.added = Math.max(0, player.added - (i - player.i));   // queued songs used up
   player.i = i; player.file = player.queue[i]; player.changedAt = Date.now();
-  const file = player.file;
-  wantEnvelope(file); notePlayed(file);
-  if (!opts.continued) {
+  const file = player.file, isPod = file.startsWith("pod:");
+  if (!isPod && player.pod) { player.pod = null; podMode(false); htmlAudio.playbackRate = 1; }
+  if (isPod) { clearGapless(); podStartAudio(POD_META[file]); }
+  else { wantEnvelope(file); notePlayed(file); }
+  if (isPod) {}
+  else if (!opts.continued) {
     clearGapless();
     // bit-perfect: the app plays the file itself, straight to the USB DAC
     const native = bitPerfectWanted() && bitPerfectInfo().usb;
@@ -5578,14 +5829,14 @@ function playAt(i, opts = {}) {
   try { cinePreload(); } catch {}
   setFpTitle(s.title); $("fpArtist").textContent = s.artist || "Unknown artist";
   setFrom(player.from);
-  showQuality(player.file);
-  fpExtras(); loadLyrics(player.file); setStar();
+  if (!isPod) showQuality(player.file);
+  fpExtras(); if (!isPod) loadLyrics(player.file); setStar();
   if ("mediaSession" in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({title: s.title, artist: s.artist, album: player.from, artwork: [{src: art}]});
   }
   for (const li of document.querySelectorAll(".row-i[data-f]")) li.classList.toggle("now", li.dataset.f === player.file);
   if ($("fpQ").classList.contains("on")) renderQueue();
-  renderDetails();
+  if (!isPod) renderDetails();
   setPlayerMin(document.body.classList.contains("player-min"));
   mediaSync(true);
 }
@@ -5782,8 +6033,26 @@ function sleepTick() {
   if (audio === htmlAudio && player.file && rem <= FADE) quality(player.file).then(q => { htmlAudio.volume = levelFor(q) * sleepFade(); });
   if (rem <= 0) { audio.pause(); stopSleep(true); toast("Sleep timer: paused"); }
 }
+// the player style on screen: podcasts can have their own (Settings › Podcasts › Player style)
+const FPV_ALL = [["classic", "Original"], ["pills", "Pills"], ["split", "Split"], ["cinema", "Cinema"], ["console", "Console"], ["stack", "Stack"], ["sheet", "Sheet"]];
+const podStyle = () => { try { const v = localStorage.getItem("podPlayerStyle") || ""; return FPV_ALL.some(([k]) => k === v) ? v : ""; } catch { return ""; } };
+function fpvApply() {
+  let v = "classic"; try { v = localStorage.getItem("playerStyle") || "classic"; } catch {}
+  if (document.body.classList.contains("pod-mode") && podStyle()) v = podStyle();
+  if (!FPV_ALL.some(([k]) => k === v)) v = "classic";
+  if (document.body.classList.contains("fpv-" + v)) return;
+  for (const [k] of FPV_ALL) document.body.classList.toggle("fpv-" + k, v === k);
+  if ($("fp").classList.contains("on")) requestAnimationFrame(() => { try { fpExtras(); fitTitle(); fitQLine(); fitFrom(); wvDraw(); wvLoop(); conLoop(); } catch {} });
+}
+function pickPodStyle(after) {
+  const cur = podStyle(), ST = [["", "Same as music"], ...FPV_ALL];
+  pickList("Podcast player style", false, () => ST.map(([k, l]) => ({key: k, text: l,
+    html: `<div class="t"><b style="font-weight:${k === cur ? 700 : 500};${k === cur ? "color:var(--accent)" : ""}">${esc(l)}</b></div>${k === cur ? `<svg class="i" style="color:var(--accent);flex:none"><use href="#i-check"/></svg>` : ""}`})),
+    async k => { closeSheets(); try { localStorage.setItem("podPlayerStyle", k); } catch {} fpvApply(); if (after) after(); });
+}
 function pickPlayerStyle() {
-  const ST = [["classic", "Original"], ["pills", "Pills"], ["split", "Split"], ["cinema", "Cinema"], ["console", "Console"], ["stack", "Stack"], ["sheet", "Sheet"]];
+  if (player.pod) return pickPodStyle();   // from the podcast player: its own style
+  const ST = FPV_ALL;
   let cur = "classic"; try { cur = localStorage.getItem("playerStyle") || "classic"; } catch {}
   pickList("Player style", false, () => ST.map(([k, l]) => ({key: k, text: l,
     html: `<div class="t"><b style="font-weight:${k === cur ? 700 : 500};${k === cur ? "color:var(--accent)" : ""}">${esc(l)}</b></div>${k === cur ? `<svg class="i" style="color:var(--accent);flex:none"><use href="#i-check"/></svg>` : ""}`})),
@@ -5851,6 +6120,7 @@ function gaplessTick() {
   }, Math.max(0, rem * 1000 - 30));
 }
 function playerNext(auto) {
+  if (player.pod) { if (auto === true) podEnded(); else podSkip(podS().skip_fwd || 30); return; }
   if (auto === true && sleep.eos) { stopSleep(); audio.pause(); toast("Sleep timer: paused at the end of the song"); return; }
   if (auto === true && player.repeat === "one") { audio.currentTime = 0; audio.play(); return; }
   if (player.i + 1 < player.queue.length) playAt(player.i + 1);
@@ -5858,6 +6128,7 @@ function playerNext(auto) {
   else audio.pause();
 }
 function playerPrev() {
+  if (player.pod) { podSkip(-(podS().skip_back || 15)); return; }
   if (audio.currentTime > 3) { audio.currentTime = 0; return; }
   playAt(Math.max(player.i - 1, 0));
 }
@@ -5869,8 +6140,10 @@ function mediaSync(force) {
   const s = songInfo(player.file);
   try {
     APP.mediaUpdate(JSON.stringify({title: s.title, artist: s.artist || "", album: player.from || "",
-      art: location.origin + artUrl(player.file), playing: !audio.paused, file: player.file, shuffled: !!player.shuffled,
-      pos: audio.currentTime || 0, dur: isFinite(audio.duration) ? audio.duration : 0, starred: FAV.has(player.file)}));
+      art: player.pod ? location.origin + (podIsDl(player.pod) ? podArt(player.pod) : "/api/pod/img?u=" + encodeURIComponent(player.pod.image || "")) : location.origin + artUrl(player.file), playing: !audio.paused, file: player.file, shuffled: !!player.shuffled,
+      pos: audio.currentTime || 0, dur: isFinite(audio.duration) ? audio.duration : 0, starred: FAV.has(player.file),
+      // an episode: the lock screen and notification show back/forward by seconds instead of previous/next
+      pod: !!player.pod, back: player.pod ? (podS().skip_back || 15) : 0, fwd: player.pod ? (podS().skip_fwd || 30) : 0}));
   } catch {}
 }
 // lock screen / notification buttons, sent by the app
@@ -5886,10 +6159,13 @@ window.mediaCommand = c => {
   if (!player.file) return;
   if (c === "shuffle") { setShuffle(!player.shuffled); setTimeout(() => mediaSync(true), 300); return; }
   if (c === "star") { toggleFav(player.file); return; }
+  if (c === "like" && player.pod) return;
   if (c === "like") { api("/api/playlist/add", {name: "Liked Songs", files: [player.file]}).then(() => { PV_STALE.add("Liked Songs"); lib = null; toast("Added to Liked Songs"); }).catch(() => {}); return; }
   if (c === "play") audio.play();
   else if (c === "pause") audio.pause();
   else if (c === "toggle") audio.paused ? audio.play() : audio.pause();
+  else if (c === "skipb") { if (player.pod) podSkip(-(podS().skip_back || 15)); }
+  else if (c === "skipf") { if (player.pod) podSkip(podS().skip_fwd || 30); }
   else if (c === "next") playerNext();
   else if (c === "prev") playerPrev();
   else if (c.startsWith("seek:")) audio.currentTime = +c.slice(5);
@@ -6056,16 +6332,16 @@ $("pNext").onclick = e => { e.stopPropagation(); playerNext(); };
 
 /* full-screen player */
 function openFull() { fpExtras(); setTimeout(() => { fitTitle(); conLoop(); }, 330); setTimeout(() => { wvDraw(); wvLoop(); }, 350); $("fp").classList.add("on"); requestAnimationFrame(() => { fitQLine(); fitFrom(); }); }
-function closeFull() { $("fp").classList.remove("on", "det"); $("fpQ").classList.remove("on"); }
+function closeFull() { if ($("podRatePop")) $("podRatePop").remove(); $("fp").classList.remove("on", "det"); $("fpQ").classList.remove("on"); }
 $("player").onclick = openFull;
 $("fpClose").onclick = closeFull;
 $("fpPlay").onclick = () => audio.paused ? audio.play() : audio.pause();
-$("fpNext").onclick = () => goNext();
-$("fpPrev").onclick = () => { if (audio.currentTime > 3) { audio.currentTime = 0; return; } goPrev(); };
+$("fpNext").onclick = () => player.pod ? podSkip(podS().skip_fwd || 30) : goNext();
+$("fpPrev").onclick = () => { if (player.pod) { podSkip(-(podS().skip_back || 15)); return; } if (audio.currentTime > 3) { audio.currentTime = 0; return; } goPrev(); };
 $("fpSeek").oninput = () => { seeking = true; if (audio.duration) $("fpCur").textContent = fmtTime(audio.duration * $("fpSeek").value / 1000); };
 $("fpSeek").onchange = () => { if (audio.duration) { const t = audio.duration * $("fpSeek").value / 1000; audio.currentTime = t; SEEK_HOLD = {t, at: performance.now()}; } seeking = false; };
 $("fpArtist").onclick = () => openArtist($("fpArtist").textContent);
-$("fpShuffle").onclick = () => setShuffle(!player.shuffled);
+$("fpShuffle").onclick = () => player.pod ? podRatePop() : setShuffle(!player.shuffled);
 $("fpRepeat").onclick = () => {
   player.repeat = {off: "all", all: "one", one: "off"}[player.repeat];
   $("fpRepeat").className = player.repeat === "off" ? "off" : player.repeat === "one" ? "on1 one" : "on1";
@@ -6073,6 +6349,7 @@ $("fpRepeat").onclick = () => {
   prepareNext();
 };
 $("fpMore").onclick = () => {
+  if (player.pod) { podEpMenu(player.pod, {player: true}); return; }
   const s = songInfo(player.file);
   songActions({...s, file: player.file, ext: s.ext || (player.file.split(".").pop() || ""), size: s.size}, null, {player: true});
 };
@@ -6503,6 +6780,7 @@ function modeHelp(best) {
 }
 
 async function loadSettings() {
+  podSettingsPaint();
   try { settings = await api("/api/settings"); } catch (e) { toast("Couldn't load settings"); return; }
   const s = settings, q = s.quality, a = s.album_art;
   $("fClient").value = s.client_id; $("fUser").value = s.username; $("fPass").value = s.password; acctPaint();
@@ -7236,9 +7514,8 @@ $("fpLyList").onclick = e => { const p = e.target.closest("p[data-t]"); if (!p) 
   top.addEventListener("pointerup", e => { if (y0 != null && e.clientY - y0 > 60) closeLyrics(); y0 = null; });
 })();
 // every search box gets a little x to clear it, shown once something is typed
-(() => {
-  for (const box of document.querySelectorAll(".search")) {
-    const inp = box.querySelector("input"); if (!inp) continue;
+function searchX(box) {
+    const inp = box.querySelector("input"); if (!inp || box.querySelector(".sx")) return;
     const x = document.createElement("button");
     x.type = "button"; x.className = "sx"; x.setAttribute("aria-label", "Clear");
     x.innerHTML = '<svg class="i"><use href="#i-x"/></svg>';
@@ -7252,8 +7529,13 @@ $("fpLyList").onclick = e => { const p = e.target.closest("p[data-t]"); if (!p) 
     const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
     Object.defineProperty(inp, "value", {get() { return d.get.call(this); }, set(v) { d.set.call(this, v); sync(); }, configurable: true});
     sync();
-  }
-})();
+}
+for (const box of document.querySelectorAll(".search")) searchX(box);
+// mark text that's cut off, so "… more" shows only where there is more
+function podMarkMore() { for (const el of document.querySelectorAll("#v-pods [data-pexp], #v-podsub [data-pexp]")) if (!el.classList.contains("open")) el.classList.toggle("can", el.scrollHeight > el.clientHeight + 2); }
+for (const id of ["v-pods", "v-podsub"]) new MutationObserver(() => requestAnimationFrame(podMarkMore)).observe($(id), {childList: true, subtree: true});
+for (const id of ["v-pods", "v-podsub"])   // the podcast pages draw their search boxes later
+  new MutationObserver(() => $(id).querySelectorAll(".search").forEach(searchX)).observe($(id), {childList: true});
 // Sheet: fold the controls down (tap the handle, or swipe the sheet down) so the cover is the focus; swipe up for them back
 (() => {
   const set = on => {
@@ -7301,6 +7583,7 @@ function setStar(pop) {
   if (pop) { b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); setTimeout(() => b.classList.remove("pop"), 260); }
 }
 async function toggleFav(file) {
+  if (file && file.startsWith("pod:")) return;   // favourites are for songs
   file = file || player.file; if (!file) return;
   const on = !FAV.has(file);
   on ? FAV.add(file) : FAV.delete(file); setStar(on);
@@ -7660,6 +7943,7 @@ let STAT = statLoad(), statDirty = 0;
 STAT.days = STAT.days || {}; STAT.songs = STAT.songs || {}; STAT.since = STAT.since || Date.now();
 const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 function statNote(file) {   // a play: counted per day, for the stats page's time periods
+  if (file && file.startsWith("pod:")) return;   // podcasts aren't counted in your music stats
   if (!statsOn() || !file) return;
   const k = dayKey(Date.now()), d = STAT.days[k] = STAT.days[k] || {secs: 0, plays: {}};
   d.plays[file] = (d.plays[file] || 0) + 1;
@@ -7733,9 +8017,860 @@ $("offlineOn").onchange = async () => {
   try { await api("/api/offline", {on}); state = await api("/api/state"); toast(on ? "Offline mode on: no downloads until you turn it off" : "Offline mode off: downloads carry on"); }
   catch (e) { $("offlineOn").checked = !on; document.body.classList.toggle("offline-mode", !on); toast(e.message); }
 };
+// Go offline by itself on mobile data: the whole app, just music, or just podcasts
+// Offline mode and "Go offline on mobile data": one pair for music (Downloads), one for podcasts (Podcasts)
+function offAutoPaint() {
+  const n = (state && state.network) || {}, a = n.auto_offline || {}, podsOn = !!(state && state.pods && state.pods.on);
+  $("offAutoOn").checked = !!a.music;
+  $("offAutoNow").classList.toggle("hidden", !(n.mobile && a.music && !n.offline_manual));
+  $("offForMusic").classList.toggle("hidden", !podsOn);
+  $("podOffOn").checked = !!n.pods_manual; $("podOffAuto").checked = !!a.pods;
+  $("podOffNow").classList.toggle("hidden", !(n.mobile && a.pods && !n.pods_manual));
+}
+async function offSave(ch, undo) {
+  try { await api("/api/offline", ch); state = await api("/api/state"); offAutoPaint(); document.body.classList.toggle("offline-mode", !!state.network.offline); return true; }
+  catch (e) { undo(); toast(e.message); return false; }
+}
+$("offAutoOn").onchange = () => offSave({auto_music: $("offAutoOn").checked}, () => { $("offAutoOn").checked = !$("offAutoOn").checked; });
+$("podOffOn").onchange = () => { const on = $("podOffOn").checked; offSave({pods_on: on}, () => { $("podOffOn").checked = !on; }).then(ok => ok && toast(on ? "Podcasts offline: only downloaded episodes play" : "Podcasts back online")); };
+$("podOffAuto").onchange = () => offSave({auto_pods: $("podOffAuto").checked}, () => { $("podOffAuto").checked = !$("podOffAuto").checked; });
+/* ---------- podcasts (optional: nothing here runs unless they're switched on) ---------- */
+const POD = {on: false, home: null, homeAt: 0, stack: [], meta: null, pos: {}, played: new Set(), rate: 1, eps: {}, shows: {},
+  dl: {}, done: new Set(), gone: new Set(), charts: {}, cc: "", genre: "", orig: null, saveAt: 0,
+  sT: 0, sSeq: 0, sCache: new Map()};   // search: its timer, which answer is the latest, answers already had
+try { POD.pos = JSON.parse(localStorage.getItem("podPos") || "{}"); } catch {}
+// Speed: one default for every show (Settings › Podcasts), and shows you've given their own speed keep it
+const POD_RATES = [0.8, 1, 1.2, 1.5, 1.75, 2];
+const podRateDef = () => { try { return +localStorage.getItem("podRateDef") || +localStorage.getItem("podRate") || 1; } catch { return 1; } };
+const podEpArtOn = () => { try { return localStorage.getItem("podEpArt") !== "0"; } catch { return true; } };
+const podShowRates = () => { try { return JSON.parse(localStorage.getItem("podShowRate") || "{}"); } catch { return {}; } };
+function podSaveShowRate(feed, r) {   // r null: back to the default
+  const m = podShowRates(); if (r == null) delete m[feed]; else m[feed] = r;
+  try { localStorage.setItem("podShowRate", JSON.stringify(m)); } catch {}
+}
+POD.rate = podRateDef();
+try { for (const id of JSON.parse(localStorage.getItem("podPlayed") || "[]")) POD.played.add(id); } catch {}
+const POD_PLAY_I = '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>';
+const POD_PAUSE_I = '<svg viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>';
+const podS = () => (POD.meta && POD.meta.settings) || {skip_back: 15, skip_fwd: 30, langs: [], country: ""};
+const podImg = u => !u ? BLANK : /^http:\/\//i.test(u) || (state && state.network && state.network.pods_offline) ? "/api/pod/img?u=" + encodeURIComponent(u) : u;   // offline: nothing fetched
+const podMedia = e => "/api/pod/media?e=" + encodeURIComponent(e.id) + "&u=" + encodeURIComponent(e.url || "");
+const podFlag = cc => (cc || "").length === 2 ? String.fromCodePoint(...[...cc.toUpperCase()].map(c => 0x1F1E6 + c.charCodeAt(0) - 65)) : "";
+function podAgo(t) {
+  if (!t) return "";
+  const d = Math.floor((Date.now() / 1000 - t) / 86400);
+  if (d <= 0) return "Today";
+  if (d === 1) return "Yesterday";
+  if (d < 7) return `${d} days ago`;
+  if (d < 30) { const w = Math.floor(d / 7); return `${w} week${w === 1 ? "" : "s"} ago`; }
+  return new Date(t * 1000).toLocaleDateString(undefined, d > 300 ? {day: "numeric", month: "short", year: "numeric"} : {day: "numeric", month: "short"});
+}
+function podLen(s) { if (!s) return ""; const m = Math.max(1, Math.round(s / 60)); return m >= 60 ? `${Math.floor(m / 60)} hr ${m % 60} min` : `${m} min`; }
+const podIsPlayed = e => POD.played.has(e.id) || (e.played && !POD.gone.has("p:" + e.id));
+const podProg = e => { const p = POD.pos[e.id]; return !podIsPlayed(e) && e.dur && p ? Math.min(1, p / e.dur) : 0; };
+const podIsNew = e => !podIsPlayed(e) && e.date && Date.now() / 1000 - e.date < 3 * 86400 && !POD.pos[e.id];
+const podIsDl = e => (e.downloaded || e.done || POD.done.has(e.id)) && !POD.gone.has(e.id);
+// an episode's picture: the copy kept with its download (works offline), otherwise from the internet
+const podArt = e => podIsDl(e) ? "/api/pod/epimg?e=" + encodeURIComponent(e.id) : podImg(e.image || (POD.shows[e.feed] || {}).image);
+function podMetaTxt(e) {
+  const p = podProg(e), bits = [];
+  if (podIsNew(e)) bits.push('<span class="pd-new">New</span>');
+  if (e.date) bits.push(esc(podAgo(e.date)));
+  bits.push(podIsPlayed(e) ? "Played" : p > 0 && e.dur ? `${podLen(e.dur * (1 - p))} left` : esc(podLen(e.dur)));
+  return bits.filter(Boolean).join(" · ");
+}
+const podNow = e => player.pod && player.pod.id === e.id;
+function podPlayBtn(e) { const on = podNow(e); return `<button class="pd-play${on ? " on" : ""}" type="button" data-pplay="${esc(e.id)}" aria-label="Play">${on && !audio.paused ? POD_PAUSE_I : POD_PLAY_I}</button>`; }
+// a download in progress: a ring that fills as it downloads. big: in place of the play button, the same size circle
+function podRing(id, big) {
+  const p = Math.max(0, Math.min(1, +POD.dl[id] || 0)), sz = big ? 38 : 22, r = big ? 18.2 : 9.2;
+  if (big) return `<button class="pd-play pd-ring${p ? "" : " wait"}" type="button" data-pdl="${esc(id)}" data-pring="${esc(id)}" aria-label="Downloading ${Math.round(p * 100)}%" style="--pp:${(p * 100).toFixed(1)}"><svg class="i dn"><use href="#i-down"/></svg></button>`;
+  return `<button class="pd-dl pd-ring${p ? "" : " wait"}" type="button" data-pdl="${esc(id)}" data-pring="${esc(id)}" aria-label="Downloading ${Math.round(p * 100)}%">`
+    + `<svg viewBox="0 0 ${sz} ${sz}" style="width:${sz}px;height:${sz}px"><circle class="bg" cx="${sz / 2}" cy="${sz / 2}" r="${r}"/><circle class="fg" cx="${sz / 2}" cy="${sz / 2}" r="${r}" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${p ? (100 - p * 100).toFixed(1) : 75}"/></svg></button>`;
+}
+function podRings() {   // move every ring on screen to how far its download has got
+  for (const b of document.querySelectorAll("[data-pring]")) {
+    const p = Math.max(0, Math.min(1, +POD.dl[b.dataset.pring] || 0));
+    b.classList.toggle("wait", !p); b.setAttribute("aria-label", `Downloading ${Math.round(p * 100)}%`); b.style.setProperty("--pp", (p * 100).toFixed(1));
+    const fg = b.querySelector(".fg"); if (fg) fg.setAttribute("stroke-dashoffset", p ? (100 - p * 100).toFixed(1) : 75);
+  }
+}
+function podDlBtn(e) {
+  if (POD.dl[e.id] !== undefined) return podRing(e.id, false);
+  if (podIsDl(e)) return `<button class="pd-dl ok" type="button" data-pdl="${esc(e.id)}" aria-label="Downloaded"><svg class="i"><use href="#i-check"/></svg></button>`;
+  return `<button class="pd-dl" type="button" data-pdl="${esc(e.id)}" aria-label="Download"><svg class="i"><use href="#i-down"/></svg></button>`;
+}
+function podEpRow(e, opts = {}) {
+  POD.eps[e.id] = e;
+  const p = podProg(e);
+  return `<div class="pd-ep" data-pe="${esc(e.id)}">${opts.cover === false ? "" : `<img src="${esc(podArt(e))}" alt="" loading="lazy">`}<div class="t"><b>${esc(e.title)}</b><span>${opts.show !== false && e.show ? esc(e.show) + " · " : ""}${podMetaTxt(e)}</span>${p > 0 ? `<div class="pd-prog"><i style="width:${(p * 100).toFixed(1)}%"></i></div>` : ""}</div>${podDlBtn(e)}${podPlayBtn(e)}</div>`;   // download (or its tick) first, play at the far right
+}
+function podEpLong(e) {   // a show's page: the date, title and a bit of the description, then stream / download / more
+  POD.eps[e.id] = e;
+  const p = podProg(e), on = podNow(e);
+  const pill = podIsPlayed(e) ? "Played" : p > 0 ? `<span class="bar"><i style="width:${(p * 100).toFixed(1)}%"></i></span>${podLen(e.dur * (1 - p))} left` : esc(podLen(e.dur) || "Play");
+  const pic = podEpArtOn() && (e.image || (POD.shows[e.feed] || {}).image || (POD.cur && POD.cur.image));
+  const date = `<div class="d">${podIsNew(e) ? '<span class="pd-new">New</span> · ' : ""}${esc(podAgo(e.date))}</div>`, desc = e.desc ? `<p data-pexp>${esc(e.desc)}<span class="xm">… more</span></p>` : "";
+  // with a picture: it sits beside the date and title, and the description runs full width below (no gap under the picture)
+  return `<div class="pd-row2" data-pe="${esc(e.id)}">${pic
+    ? `<div class="pd-epa"><img src="${esc(podIsDl(e) ? podArt(e) : podImg(pic))}" alt="" loading="lazy" data-pzoom><div class="t">${date}<b>${esc(e.title)}</b></div></div>${desc}`
+    : date + `<b>${esc(e.title)}</b>` + desc}
+    <div class="pd-acts"><button class="pd-stream${on || p > 0 ? " acc" : ""}" type="button" data-pplay="${esc(e.id)}">${on && !audio.paused ? POD_PAUSE_I : POD_PLAY_I}${pill}</button><span class="grow"></span>${podDlBtn(e)}<button class="pd-dl" type="button" data-pmore="${esc(e.id)}" aria-label="More"><svg class="i"><use href="#i-more"/></svg></button></div></div>`;
+}
+function podKeepShow(s) { if (s && s.feed) POD.shows[s.feed] = {...(POD.shows[s.feed] || {}), ...s}; return s; }
+function podShelf(shows, sub) {
+  return `<div class="pd-shelf">${shows.map(s => { podKeepShow(s); return `<button class="s" type="button" data-pshow="${esc(s.feed)}"><img src="${esc(podImg(s.image))}" alt="" loading="lazy">${s.new ? `<i class="pd-dot">${s.new}</i>` : ""}<b>${esc(s.title)}</b><span>${esc(sub ? sub(s) : s.author || "")}</span></button>`; }).join("")}</div>`;
+}
+function podRank(s, n, following) {
+  podKeepShow(s);
+  const fol = following.has(s.feed);
+  return `<div class="pd-rank" data-pshow="${esc(s.feed)}">${n ? `<span class="n">${n}</span>` : ""}<img src="${esc(podImg(s.image))}" alt="" loading="lazy"><div class="t"><b>${esc(s.title)}</b><span>${esc([s.author, s.genre].filter(Boolean).join(" · "))}</span></div><button class="pd-follow${fol ? " on" : ""}" type="button" data-pfol="${esc(s.feed)}">${fol ? "Following" : "Follow"}</button></div>`;
+}
+const podSearchBox = (v = "") => `<div class="search"><svg class="i"><use href="#i-search"/></svg><input id="podQ" placeholder="Search podcasts" autocomplete="off" enterkeyhint="search" value="${esc(v)}"></div>`;
+const podFollowing = () => new Set(((POD.home && POD.home.shows) || []).map(s => s.feed).concat([...(POD.followExtra || [])]).filter(f => !(POD.unfollowed || new Set()).has(f)));
+
+// the tab
+async function podHome(force) {
+  const box = $("v-pods");
+  if (POD.home && !force) podPaintHome();
+  else if (!POD.home) box.innerHTML = podSearchBox() + podDlBlock() + (podTab() === "dl" ? '<div id="podHomeDl"></div>' : '<div class="empty">Loading…</div>');
+  // your downloads are on the phone: they show straight away, while Discover (from the internet) loads
+  api("/api/pod/downloads").then(r => {
+    POD.dlQuick = POD.dlList = r;
+    if (view !== "pods") return;
+    const old = box.querySelector(".pd-dlblock"); if (old) old.outerHTML = podDlBlock();
+    podPaintDl();
+  }).catch(() => {});
+  if (force || !POD.home || Date.now() - POD.homeAt > 5 * 60 * 1000) {
+    try {
+      const h = await api("/api/pod/home");
+      POD.home = h; POD.homeAt = Date.now(); POD.followExtra = new Set(); POD.unfollowed = new Set();
+      if (view === "pods") podPaintHome();
+    } catch (e) {
+      if (!POD.home && view === "pods") box.innerHTML = podSearchBox() + `<div class="empty">Couldn't load podcasts (${esc(e.message)}).<br><br><button class="btn sm" type="button" data-preload>Try again</button></div>`;
+    }
+  }
+}
+// genres on the Browse row (popular ones; each opens what's popular in it)
+const POD_GENRES = [["1488", "True Crime"], ["1303", "Comedy"], ["1487", "History"], ["1489", "News"], ["1324", "Society & Culture"], ["1545", "Sports"],
+  ["1533", "Science"], ["1321", "Business"], ["1309", "TV & Film"], ["1512", "Health & Fitness"], ["1318", "Technology"], ["1310", "Music"]];
+async function podGenrePage(gid) {
+  const n = (POD_GENRES.find(([k]) => k === gid) || (POD.meta && POD.meta.genres.find(([k]) => k === gid)) || [, "Podcasts"])[1];
+  const cc = podS().country || "gb", names = (POD.meta && Object.fromEntries(POD.meta.countries)) || {}, langs = podS().langs || [];
+  const head = `<div class="pd-h" style="margin-top:6px"><b>${esc(n)}</b></div><div class="pd-why">Popular now in ${esc(names[cc] || cc.toUpperCase())}</div>`;
+  const key = cc + "|" + gid + "|" + langs.join(",");
+  const paint = r => { const fol = new Set([...(r.following || []), ...podFollowing()]); for (const f of POD.unfollowed || []) fol.delete(f);
+    $("v-podsub").innerHTML = head + (r.shows.length ? r.shows.map(s => podRank(s, 0, fol)).join("") : '<div class="empty">Nothing here in your languages.</div>'); };
+  if (POD.charts[key]) return paint(POD.charts[key]);
+  podLoading(head);
+  try { const r = await api(`/api/pod/charts?cc=${cc}&genre=${gid}`); POD.charts[key] = r; if (podStillOn("genre", gid)) paint(r); }
+  catch (e) { if (podStillOn("genre", gid)) $("v-podsub").innerHTML = head + podFail(e, "genre"); }
+}
+// the top of the tab: Discover (shows you follow, new episodes, charts, suggestions) or Downloads (on the phone)
+const podTab = () => { if (state && state.network && state.network.pods_offline && !POD.discAnyway) return "dl";   // offline: your downloads
+  try { return localStorage.getItem("podTab") === "dl" ? "dl" : "disc"; } catch { return "disc"; } };
+function podDlBlock() {
+  const q = POD.dlQuick, nDl = q ? q.episodes.filter(e => e.done && !POD.gone.has(e.id)).length : (POD.home && POD.home.downloads) || 0, nGoing = Object.keys(POD.dl).length, t = podTab();
+  return `<div class="pd-dlblock pd-seg"><button type="button" data-phtab="disc" class="${t === "disc" ? "on" : ""}">Discover</button>`
+    + `<button type="button" data-phtab="dl" class="${t === "dl" ? "on" : ""}"><svg class="i"><use href="#i-down"/></svg>Downloads <i>${nGoing ? `${nDl} · ${nGoing}↓` : nDl}</i></button></div>`;
+}
+function podSetTab(t) {
+  try { localStorage.setItem("podTab", t); } catch {}
+  POD.discAnyway = t === "disc";
+  if (POD.home) podPaintHome();
+  else { $("v-pods").innerHTML = podSearchBox() + podDlBlock() + (t === "dl" ? '<div id="podHomeDl"></div>' : '<div class="empty">Loading…</div>'); podPaintDl(); }
+  scrollTo(0, 0);
+}
+function podPaintHome() {
+  const h = POD.home, box = $("v-pods"), y = view === "pods" ? scrollY : 0;
+  let html = podSearchBox();
+  html += podDlBlock();
+  if (podTab() === "dl") {   // Downloads, right here on the tab
+    box.innerHTML = html + '<div id="podHomeDl"></div>'; podPaintDl();
+    if (y) scrollTo(0, y);
+    return;
+  }
+  if (h.shows.length) {
+    html += `<div class="pd-h"><b>Shows you follow</b></div>` + podShelf(h.shows);
+    html += `<div class="pd-h"><b>New episodes</b></div>`;
+    const nNew = POD.newShown || 7;
+    html += h.episodes.length ? h.episodes.slice(0, nNew).map(e => podEpRow(e)).join("") : '<div class="empty" style="padding:14px 0">No episodes yet.</div>';
+    if (h.episodes.length > nNew) html += `<button class="pd-dlmore pd-newmore" type="button" data-pnewmore>Show more<svg class="i"><use href="#i-chev"/></svg></button>`;
+  } else {
+    html += `<div class="pd-welcome"><b>Follow shows to see their new episodes here</b><span>Search above, or start with what's popular.</span></div>`;
+  }
+  html += `<div class="pd-h"><b>Browse</b></div><div class="pd-shelf">`
+    + `<button class="s" type="button" data-pcharts><span class="pd-tile top"><svg class="i"><use href="#i-list"/></svg><em>Top charts</em></span><b>Top charts</b><span>Any country or genre</span></button>`
+    + POD_GENRES.map(([id, n]) => `<button class="s" type="button" data-pgpage="${id}"><span class="pd-tile" style="--g:${podColor(n)}"><em>${esc(n)}</em></span><b>${esc(n)}</b><span>Popular now</span></button>`).join("")
+    + `</div>`;
+  if (h.similar && h.similar.shows.length) html += `<div class="pd-h"><b>Because you listen to ${esc(h.similar.because)}</b></div><div class="pd-why">Popular in the same category</div>` + podShelf(h.similar.shows);
+  if (h.hosts && h.hosts.shows.length) html += `<div class="pd-h"><b>More with ${esc(h.hosts.name)}</b><button type="button" data-phost="${esc(h.hosts.name)}">See all</button></div><div class="pd-why">A host of ${esc(h.hosts.from)}, on other shows</div>` + podShelf(h.hosts.shows);
+  box.innerHTML = html;
+  if (y) scrollTo(0, y);
+}
+
+// the pages under the tab: a show, top podcasts, a host, search results, downloads
+function podSub(type, arg, push = true) {
+  if (push) POD.stack.push({type, arg});
+  if (view !== "podsub") show("podsub"); else scrollTo(0, 0);
+  if (type !== "dlshow") POD.dlShowOff = false;
+  ({show: podShowPage, charts: podChartsPage, host: podHostPage, search: podSearchPage, downloads: podDlPage, dlshow: podDlShowPage, episode: podEpisodePage, genre: podGenrePage})[type](arg);
+}
+function podBack() {
+  POD.stack.pop();
+  const top = POD.stack[POD.stack.length - 1];
+  if (!top) { show("pods"); return; }
+  podSub(top.type, top.arg, false);
+}
+function podLoading(html) { $("v-podsub").innerHTML = html + '<div class="empty">Loading…</div>'; }
+function podFail(e, again) {
+  return `<div class="empty">Couldn't load this (${esc(e.message)}).<br><br><button class="btn sm" type="button" data-pagain="${esc(again)}">Try again</button></div>`;
+}
+const podStillOn = (type, arg) => { const t = POD.stack[POD.stack.length - 1]; return view === "podsub" && t && t.type === type && t.arg === arg; };
+
+async function podShowPage(feed) {
+  const pre = POD.shows[feed] || {};
+  const top = POD.stack[POD.stack.length - 1], hasDl = !!(POD.dlQuick && POD.dlQuick.episodes.some(e => e.feed === feed && e.done));
+  const offline = () => { top.type = "dlshow"; POD.dlShowOff = true; podDlShowPage(feed); };   // same place in Back's history
+  if (state && state.network && state.network.pods_offline && hasDl) return offline();
+  const head = s => `<div class="pd-sh"><img src="${esc(podImg(s.image))}" alt=""><div><h2>${esc(s.title || "")}</h2><div class="by">${esc(s.author || "")}</div></div></div>`;
+  podLoading(head(pre));
+  let s;
+  try { s = await api("/api/pod/show?feed=" + encodeURIComponent(feed)); }
+  catch (e) { if (podStillOn("show", feed)) { if (hasDl) return offline(); $("v-podsub").innerHTML = head(pre) + podFail(e, "show"); } return; }
+  if (!podStillOn("show", feed)) return;
+  podKeepShow({feed, title: s.title, author: s.author, image: s.image || pre.image});
+  POD.cur = s;
+  podPaintShow();
+  if (s.following && POD.home) { const h = POD.home.shows.find(x => x.feed === feed); if (h) h.new = 0; }
+}
+function podPaintShow() {
+  const s = POD.cur, pre = POD.shows[s.feed] || {};
+  const fol = podFollowing().has(s.feed) || (s.following && !(POD.unfollowed || new Set()).has(s.feed));
+  const hosts = (s.persons || []).filter(p => p.name).slice(0, 6);
+  const list = podEpList(s), sort = POD.epSort || "new";
+  if (POD.focusEp) {   // Go to episode: make sure it's in the list and drawn
+    let i = list.findIndex(e => e.id === POD.focusEp);
+    if (i < 0 && sort !== "new") { POD.epSort = "new"; return podPaintShow(); }
+    if (i >= 0) POD.epLimit = Math.max(POD.epLimit || 50, i + 10);
+  }
+  const eps = list.slice(0, POD.epLimit || 50);
+  let html = `<div class="pd-sh"><img src="${esc(podImg(s.image || pre.image))}" alt=""><div><h2>${esc(s.title)}</h2><div class="by">${esc(s.author || "")}</div></div></div>
+    <div class="pd-btns"><button class="pd-pill${fol ? "" : " acc"}" type="button" data-pfol="${esc(s.feed)}">${fol ? "Following" : "Follow"}</button>
+    ${fol ? `<button class="pd-icob${s.auto ? " on" : ""}" type="button" data-pauto="${esc(s.feed)}" aria-label="Download new episodes automatically"><svg class="i"><use href="#i-down"/></svg></button>` : ""}</div>`;
+  if (s.desc) html += `<div class="pd-desc" data-pdesc data-pexp>${esc(s.desc)}<span class="xm">… more</span></div>`;
+  if (hosts.length) html += `<div class="pd-h" style="margin-top:16px"><b style="font-size:16px">Hosts</b></div><div class="pd-hosts">${hosts.map(p => `<button class="pd-host" type="button" data-phost="${esc(p.name)}"><i style="background:${podColor(p.name)}">${esc(p.name.split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase())}</i><span><b>${esc(p.name)}</b><span>${esc(p.role ? p.role[0].toUpperCase() + p.role.slice(1) : "Host")}</span></span></button>`).join("")}</div>`;
+  html += `<div class="pd-h"><b>Episodes <span class="pd-count">${list.length}</span></b><button type="button" class="pd-sortbtn" data-psort>${(POD_SORTS.find(([k]) => k === sort) || POD_SORTS[0])[1]}<svg class="i"><use href="#i-chev"/></svg></button></div>`;
+  html += eps.map(podEpLong).join("") || `<div class="empty">${sort === "unplayed" ? "Nothing unplayed." : sort === "unfinished" ? "Nothing half-finished." : "No episodes."}</div>`;
+  if (list.length > eps.length) html += `<div class="pd-moreeps" data-pmoreeps>Loading more…</div>`;   // more load as you scroll down
+  const y = scrollY; $("v-podsub").innerHTML = html; scrollTo(0, y);
+  podWatchMore();
+  podFocusEp();
+}
+// a show's episodes: Newest, Oldest, Unplayed (never started), Not finished (started, not played to the end)
+const POD_SORTS = [["new", "Newest first"], ["old", "Oldest first"], ["unplayed", "Unplayed"], ["unfinished", "Not finished"]];
+function podEpList(s) {
+  const all = [...s.episodes].sort((a, b) => (b.date || 0) - (a.date || 0)), sort = POD.epSort || "new";
+  if (sort === "old") return all.reverse();
+  if (sort === "unplayed") return all.filter(e => !podIsPlayed(e) && !(podProg(e) > 0));
+  if (sort === "unfinished") return all.filter(e => !podIsPlayed(e) && podProg(e) > 0);
+  return all;
+}
+function podWatchMore() {   // the next 50 when the bottom of the list comes into view
+  const el = document.querySelector("#v-podsub [data-pmoreeps]"); if (!el) return;
+  if (POD.moreObs) POD.moreObs.disconnect();
+  POD.moreObs = new IntersectionObserver(en => {
+    if (!en.some(x => x.isIntersecting) || !podStillOn("show", POD.cur && POD.cur.feed)) return;
+    POD.moreObs.disconnect(); POD.epLimit = (POD.epLimit || 50) + 50; podPaintShow();
+  }, {rootMargin: "600px"});
+  POD.moreObs.observe(el);
+}
+function podColor(name) { let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 60% 72%)`; }
+
+async function podChartsPage() {
+  const cc = POD.cc || podS().country || "gb", g = POD.genre || "";
+  const names = (POD.meta && Object.fromEntries(POD.meta.countries)) || {};
+  const langs = podS().langs || [], ln = (POD.meta && Object.fromEntries(POD.meta.langs)) || {};
+  const genres = (POD.meta && POD.meta.genres) || [];
+  const top = `<div class="pd-h" style="margin-top:6px"><b>Top charts</b></div>
+    <div class="pd-charthead"><button class="pd-sel" type="button" data-pcc>${esc(names[cc] || cc.toUpperCase())} <svg class="i"><use href="#i-chev"/></svg></button><button class="pd-sel" type="button" data-plang>${esc(langs.length ? langs.map(l => ln[l] || l).join(", ") : "Any language")} <svg class="i"><use href="#i-chev"/></svg></button></div>
+    <div class="pd-chips" style="margin-top:12px"><button class="pd-chip${g ? "" : " on"}" type="button" data-pgenre="">All</button>${genres.map(([id, n]) => `<button class="pd-chip${g === id ? " on" : ""}" type="button" data-pgenre="${id}">${esc(n)}</button>`).join("")}</div>`;
+  const key = cc + "|" + g + "|" + langs.join(",");
+  if (POD.charts[key]) { $("v-podsub").innerHTML = top + podChartList(POD.charts[key]); return; }
+  podLoading(top);
+  try {
+    const r = await api(`/api/pod/charts?cc=${cc}&genre=${g}`);
+    POD.charts[key] = r;
+    if (podStillOn("charts", undefined)) { $("v-podsub").innerHTML = top + podChartList(r); podChipIntoView(); }
+  } catch (e) { if (podStillOn("charts", undefined)) $("v-podsub").innerHTML = top + podFail(e, "charts"); }
+}
+function podChartList(r) {
+  const fol = new Set([...(r.following || []), ...podFollowing()]);
+  for (const f of POD.unfollowed || []) fol.delete(f);
+  return r.shows.length ? r.shows.map((s, i) => podRank(s, i + 1, fol)).join("") : '<div class="empty">No shows in your languages here. Try another category or country.</div>';
+}
+function podChipIntoView() { const c = document.querySelector("#v-podsub .pd-chip.on"); if (c) c.scrollIntoView({inline: "center", block: "nearest"}); }
+
+async function podHostPage(name) {
+  const head = `<div class="pd-sh" style="align-items:center"><span class="pd-avatar" style="background:${podColor(name)}">${esc(name.split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase())}</span><div><h2>${esc(name)}</h2><div class="by">Shows and episodes with ${esc(name)}</div></div></div>`;
+  podLoading(head);
+  try {
+    const r = await api("/api/pod/host?name=" + encodeURIComponent(name));
+    if (!podStillOn("host", name)) return;
+    const fol = new Set([...(r.following || []), ...podFollowing()]);
+    let html = head;
+    if (r.shows.length) html += `<div class="pd-h"><b>Shows</b></div>` + r.shows.map(s => podRank(s, 0, fol)).join("");
+    if (r.episodes.length) html += `<div class="pd-h"><b>Episodes</b></div>` + r.episodes.map(e => podEpRow(e)).join("");
+    if (!r.shows.length && !r.episodes.length) html += '<div class="empty">Nothing found.</div>';
+    $("v-podsub").innerHTML = html;
+  } catch (e) { if (podStillOn("host", name)) $("v-podsub").innerHTML = head + podFail(e, "host"); }
+}
+
+// Search: results update as you type, on one page. Typing more changes that page instead of adding
+// another, so Back goes to the page before the search, not through everything you typed.
+function podSearchPage(q) {
+  $("v-podsub").innerHTML = podSearchBox(q) + '<div id="podRes"></div>';
+  podSearchGo(q, 0);
+}
+const podOnSearch = () => { const t = POD.stack[POD.stack.length - 1]; return view === "podsub" && !!t && t.type === "search"; };
+function podSearchGo(q, wait) {
+  clearTimeout(POD.sT);
+  const box = $("podRes"); if (!box) return;
+  const top = POD.stack[POD.stack.length - 1]; if (top && top.type === "search") top.arg = q;
+  const t = q.trim(), hit = POD.sCache.get(t.toLowerCase());
+  POD.sSeq++;
+  if (t.length < 2) { box.classList.remove("updating"); box.innerHTML = '<div class="empty">Find shows and episodes.</div>'; return; }
+  if (hit) return podPaintResults(hit);
+  if (box.querySelector(".pd-h")) box.classList.add("updating"); else box.innerHTML = '<div class="empty">Searching…</div>';
+  POD.sT = setTimeout(() => podSearchRun(t), wait);
+}
+async function podSearchRun(t) {
+  const my = ++POD.sSeq;
+  try {
+    const r = await api("/api/pod/search?q=" + encodeURIComponent(t));
+    if (my !== POD.sSeq || !podOnSearch() || r.stale) return;
+    POD.sCache.set(t.toLowerCase(), r);
+    if (POD.sCache.size > 40) POD.sCache.delete(POD.sCache.keys().next().value);
+    podPaintResults(r);
+  } catch (e) {
+    if (my !== POD.sSeq || !podOnSearch()) return;
+    const box = $("podRes"); box.classList.remove("updating");
+    box.innerHTML = `<div class="empty">Couldn't search (${esc(e.message)}).<br><br><button class="btn sm" type="button" data-pagain="search">Try again</button></div>`;
+  }
+}
+function podPaintResults(r) {
+  const box = $("podRes"); if (!box) return;
+  const fol = new Set([...(r.following || []).filter(f => !(POD.unfollowed || new Set()).has(f)), ...podFollowing()]);
+  let html = "";
+  if (r.shows.length) html += `<div class="pd-h"><b>Shows</b></div>` + r.shows.map(s => podRank(s, 0, fol)).join("");
+  if (r.episodes.length) html += `<div class="pd-h"><b>Episodes</b></div>` + r.episodes.map(e => podEpRow(e)).join("");
+  box.innerHTML = html || '<div class="empty">Nothing found.</div>';
+  box.classList.remove("updating");
+}
+
+// Downloads: what's downloading (a ring in place of play), recently downloaded, then everything by show.
+// Tap an episode to play it; hold it for its menu (with Delete from phone).
+const podOnDl = () => podStillOn("downloads", undefined);
+async function podDlPage() {
+  const head = `<div class="pd-h" style="margin-top:6px"><b>Downloads</b></div>`;
+  if (!POD.dlList) podLoading(head);
+  try {
+    const r = await api("/api/pod/downloads");
+    if (!podOnDl()) return;
+    POD.dlList = r; podPaintDl();
+  } catch (e) { if (podOnDl()) $("v-podsub").innerHTML = head + podFail(e, "downloads"); }
+}
+function podDlRow(e, withShow) {
+  POD.eps[e.id] = e;
+  const going = !e.done || POD.dl[e.id] !== undefined, p = podProg(e);
+  const meta = going ? "Downloading" : podMetaTxt(e);
+  return `<div class="pd-ep" data-prow="${esc(e.id)}" data-phold="${esc(e.id)}"><img src="${esc(podArt(e))}" alt="" loading="lazy"><div class="t"><b>${esc(e.title)}</b><span>${withShow && e.show ? esc(e.show) + " · " : ""}${meta}</span>${p > 0 && !going ? `<div class="pd-prog"><i style="width:${(p * 100).toFixed(1)}%"></i></div>` : ""}</div>${going ? podRing(e.id, true) : podPlayBtn(e)}</div>`;
+}
+async function podDlShowPage(feed) {
+  if (!POD.dlShow || POD.dlShow.show.feed !== feed) podLoading("");
+  try {
+    const r = await api("/api/pod/dlshow?feed=" + encodeURIComponent(feed));
+    if (!podStillOn("dlshow", feed)) return;
+    POD.dlShow = r; podPaintDlShow();
+  } catch (e) { if (podStillOn("dlshow", feed)) $("v-podsub").innerHTML = podFail(e, "dlshow"); }
+}
+function podPaintDlShow() {   // only what's downloaded, from details kept on the phone (works offline)
+  const r = POD.dlShow, s = r.show, y = scrollY;
+  const img = s.has_file ? "/api/pod/showimg?feed=" + encodeURIComponent(s.feed) : podImg(s.image);
+  const eps = r.episodes.filter(e => !POD.gone.has(e.id)).sort((a, b) => (b.date || 0) - (a.date || 0));
+  let html = `<div class="pd-sh"><img src="${esc(img)}" alt=""><div><h2>${esc(s.title || "Podcast")}</h2><div class="by">${esc(s.author || "")}</div></div></div>`;
+  if (s.desc) html += `<div class="pd-desc" data-pdesc data-pexp>${esc(s.desc)}<span class="xm">… more</span></div>`;
+  html += `<div class="pd-h"><b>Downloaded</b></div>`;
+  html += eps.map(e => podDlRow(e, false)).join("") || '<div class="empty">No episodes from this show are downloaded now.</div>';
+  $("v-podsub").innerHTML = html; scrollTo(0, y);
+  podFocusEp();
+}
+function podPaintDl() {
+  const pane = view === "pods" && podTab() === "dl" ? $("podHomeDl") : null;
+  if (!pane && !podOnDl()) return;
+  const r = POD.dlList; if (!r) return;
+  const y = scrollY, all = (r.episodes || []).filter(e => !POD.gone.has(e.id));
+  const going = all.filter(e => !e.done || POD.dl[e.id] !== undefined), done = all.filter(e => !going.includes(e));
+  let html = pane ? `<div class="pd-why" style="margin-top:10px">${done.length} episode${done.length === 1 ? "" : "s"} · ${sizeTxt(r.bytes || 0)}</div>`
+    : `<div class="pd-h" style="margin-top:6px"><b>Downloads</b></div><div class="pd-why">${done.length} episode${done.length === 1 ? "" : "s"} · ${sizeTxt(r.bytes || 0)}</div>`;
+  if (!all.length) html += '<div class="empty">No downloaded episodes yet.<br>Tap ↓ on any episode to download it.</div>';
+  if (going.length) html += `<div class="pd-h"><b>Downloading</b></div>` + going.map(e => podDlRow(e, true)).join("");
+  if (done.length > 3) {
+    const recent = done.slice().sort((a, b) => (b.done_at || b.added || 0) - (a.done_at || a.added || 0)).slice(0, 4);
+    html += `<div class="pd-h"><b>Recently downloaded</b></div>` + recent.map(e => podDlRow(e, true)).join("");
+  }
+  if (done.length) {
+    const by = {};
+    for (const e of done) (by[e.feed || e.show] = by[e.feed || e.show] || []).push(e);
+    const groups = Object.values(by).sort((a, b) => (a[0].show || "").localeCompare(b[0].show || ""));
+    // each show closed until you open it; open: its 3 most recently downloaded, then Show more (its page, downloads only)
+    html += `<div class="pd-h"><b>By show</b></div>`;
+    POD.dlOpen = POD.dlOpen || new Set();
+    for (const g of groups) {
+      g.sort((a, b) => (b.done_at || b.added || 0) - (a.done_at || a.added || 0));
+      const s0 = g[0], key = s0.feed || s0.show, kept = (r.shows || {})[s0.feed] || {}, open = POD.dlOpen.has(key);
+      const img = kept.img ? "/api/pod/showimg?feed=" + encodeURIComponent(s0.feed) : podImg((POD.shows[s0.feed] || {}).image || s0.image), bytes = g.reduce((t, e) => t + (e.size || 0), 0);
+      html += `<div class="pd-dlshow${open ? " open" : ""}" data-pdlg="${esc(key)}"><img src="${esc(img)}" alt="" loading="lazy"><div class="t"><b>${esc(kept.title || s0.show || "Podcast")}</b><span>${g.length} episode${g.length === 1 ? "" : "s"}${bytes ? " · " + sizeTxt(bytes) : ""}</span></div><svg class="i"><use href="#i-chev"/></svg></div>`;
+      if (open) html += g.slice(0, 3).map(e => podDlRow(e, false)).join("")
+        + (s0.feed ? `<button class="pd-dlmore" type="button" data-pdlshow="${esc(s0.feed)}">Show more<svg class="i"><use href="#i-chev"/></svg></button>` : "");
+    }
+  }
+  (pane || $("v-podsub")).innerHTML = html;
+  scrollTo(0, y);
+}
+function sizeTxt(b) { return b >= 1073741824 ? (b / 1073741824).toFixed(1) + " GB" : Math.round(b / 1048576) + " MB"; }
+
+// following, auto-download, downloads, played
+async function podFollow(feed) {
+  const s = POD.shows[feed] || {feed};
+  const now = podFollowing().has(feed) || (POD.cur && POD.cur.feed === feed && POD.cur.following && !(POD.unfollowed || new Set()).has(feed));
+  POD.followExtra = POD.followExtra || new Set(); POD.unfollowed = POD.unfollowed || new Set();
+  try {
+    await api("/api/pod/follow", {show: s, on: !now});
+    if (now) { POD.followExtra.delete(feed); POD.unfollowed.add(feed); toast(`Unfollowed ${s.title || "the show"}`); }
+    else { POD.unfollowed.delete(feed); POD.followExtra.add(feed); toast(`Following ${s.title || "the show"}`); }
+    if (POD.cur && POD.cur.feed === feed) { POD.cur.following = !now; if (now) POD.cur.auto = false; }
+    POD.homeAt = 0;
+    for (const b of document.querySelectorAll(`[data-pfol="${CSS.escape(feed)}"]`)) {
+      if (b.classList.contains("pd-pill")) continue;
+      b.classList.toggle("on", !now); b.textContent = now ? "Follow" : "Following";
+    }
+    if (view === "podsub" && POD.stack.length && POD.stack[POD.stack.length - 1].type === "show") podPaintShow();
+  } catch (e) { toast(e.message); }
+}
+async function podAuto(feed) {
+  if (!POD.cur || POD.cur.feed !== feed) return;
+  const on = !POD.cur.auto;
+  try {
+    await api("/api/pod/auto", {feed, on});
+    POD.cur.auto = on; podPaintShow();
+    toast(on ? `New episodes of ${POD.cur.title} will download automatically` : "Automatic downloads off for this show");
+  } catch (e) { toast(e.message); }
+}
+async function podDl(id) {
+  const e = POD.eps[id]; if (!e) return;
+  if (POD.dl[id] !== undefined) return;
+  if (podIsDl(e)) {
+    if (!await askBox({title: "Delete download?", text: `The download of “${e.title}” will be deleted. You can still stream it.`, ok: "Delete", danger: true})) return;
+    try { await api("/api/pod/remove", {id}); POD.gone.add(id); POD.done.delete(id); e.downloaded = false; podRepaint(); podPaintDl(); if (podStillOn("dlshow", e.feed)) podPaintDlShow(); const sg = document.querySelector("#v-pods .pd-dlblock"); if (sg) sg.outerHTML = podDlBlock(); } catch (err) { toast(err.message); }
+    return;
+  }
+  try { await api("/api/pod/download", {ep: e}); POD.gone.delete(id); POD.dl[id] = 0; podRepaint(); toast(`Downloading “${e.title}”`); } catch (err) { toast(err.message); }
+}
+function podMarkPlayed(e, yes) {
+  if (yes) { POD.played.add(e.id); delete POD.pos[e.id]; POD.gone.delete("p:" + e.id); }
+  else { POD.played.delete(e.id); POD.gone.add("p:" + e.id); }
+  try { localStorage.setItem("podPlayed", JSON.stringify([...POD.played].slice(-3000))); localStorage.setItem("podPos", JSON.stringify(POD.pos)); } catch {}
+  api("/api/pod/played", {id: e.id, played: yes}).catch(() => {});
+  if (yes && podS().remove_played && podIsDl(e)) { POD.gone.add(e.id); }
+  podRepaint();
+}
+function podRepaint() {   // the buttons and lines in whatever podcast page is showing
+  for (const el of document.querySelectorAll("#v-pods [data-pe], #v-podsub [data-pe]")) {
+    const e = POD.eps[el.dataset.pe]; if (!e) continue;
+    const html = el.classList.contains("pd-row2") ? podEpLong(e) : podEpRow(e, {cover: !!el.querySelector(":scope > img"), show: true});
+    const tmp = document.createElement("div"); tmp.innerHTML = html; el.replaceWith(tmp.firstElementChild);
+  }
+  const t = view === "podsub" && POD.stack[POD.stack.length - 1];
+  if (t && t.type === "episode") { const y = scrollY; podEpisodePage(t.arg); scrollTo(0, y); }
+}
+
+// an episode's menu (also the full player's ⋮ while an episode plays)
+function podEpMenu(e, opts = {}) {
+  POD.eps[e.id] = e;
+  // Go to episode, Go to show, then the rest; Delete download last, in red (no Play: the play button does that)
+  const items = [], top = !opts.player && view === "podsub" && POD.stack[POD.stack.length - 1];   // the page you're on (not behind the player)
+  const go = fn => () => { if (opts.player) closeFull(); setTimeout(fn, opts.player ? 250 : 0); };
+  if (!(top && ["show", "dlshow"].includes(top.type) && top.arg === e.feed)) items.push(["info", "Go to episode", go(() => podGoEp(e))]);
+  if (e.feed && !(top && top.type === "show" && top.arg === e.feed)) items.push(["list", "Go to show", go(() => { POD.shows[e.feed] = POD.shows[e.feed] || {feed: e.feed, title: e.show, image: e.image}; podSub("show", e.feed); })]);
+  if (!podIsDl(e)) items.push(["down", POD.dl[e.id] !== undefined ? "Downloading…" : "Download", () => podDl(e.id)]);
+  items.push(["check", podIsPlayed(e) ? "Mark as not played" : "Mark as played", () => podMarkPlayed(e, !podIsPlayed(e))]);
+  if (opts.player) {
+    items.push(["clock", `Playback speed · ${POD.rate}×`, () => setTimeout(podSpeedMenu, 250)]);
+    const sleepBtn = document.querySelector("#fp .t-sleep");
+    if (!(sleepBtn && sleepBtn.offsetParent)) items.push(["moon", "Sleep timer", () => setTimeout(openSleepMenu, 250)]);
+    items.push(["style", "Player style", () => setTimeout(pickPlayerStyle, 250)]);
+  }
+  if (podIsDl(e)) items.push(["trash", "Delete download", () => podDl(e.id), "bad"]);
+  $("acImg").style.display = ""; $("acImg").src = podArt(e); $("acImg").onerror = () => { $("acImg").src = BLANK; };
+  $("acTitle").textContent = e.title; $("acSub").textContent = [e.show, podAgo(e.date), podLen(e.dur)].filter(Boolean).join(" · ");
+  $("acMenu").innerHTML = items.map(([i, l, , c], n) => `<button data-n="${n}" class="${c || ""}">${ico(i)}${esc(l)}</button>`).join("");
+  $("acMenu").onclick = ev => { const b = ev.target.closest("button"); if (!b) return; closeSheets(); items[+b.dataset.n][2](); };
+  openSheet("actSheet");
+}
+
+// Go to episode: its show's episode list, scrolled to it and lit up for a moment (offline: the show's downloads)
+function podGoEp(e) {
+  if (!e.feed) return podSub("episode", e.id);
+  POD.focusEp = e.id; POD.epLimit = 50;
+  POD.shows[e.feed] = POD.shows[e.feed] || {feed: e.feed, title: e.show, image: e.image};
+  podSub("show", e.feed);
+}
+function podFocusEp() {   // after a show's list is drawn
+  const id = POD.focusEp; if (!id) return;
+  const el = document.querySelector(`#v-podsub [data-pe="${CSS.escape(id)}"], #v-podsub [data-prow="${CSS.escape(id)}"]`);
+  POD.focusEp = null;
+  if (!el) return;
+  requestAnimationFrame(() => { el.scrollIntoView({block: "center"}); el.classList.remove("pd-flash"); void el.offsetWidth; el.classList.add("pd-flash"); setTimeout(() => el.classList.remove("pd-flash"), 1900); });
+}
+// an episode's own page: its picture, show, date and length, play / download, and the whole description
+function podEpisodePage(id) {
+  const e = POD.eps[id], box = $("v-podsub");
+  if (!e) { box.innerHTML = '<div class="empty">This episode isn\'t available.</div>'; return; }
+  const p = podProg(e), on = podNow(e);
+  const pill = podIsPlayed(e) ? "Played" : p > 0 ? `<span class="bar"><i style="width:${(p * 100).toFixed(1)}%"></i></span>${podLen(e.dur * (1 - p))} left` : esc(podLen(e.dur) || "Play");
+  box.innerHTML = `<div class="pd-epp" data-pep="${esc(e.id)}"><img src="${esc(podArt(e))}" alt="" data-pzoom>`
+    + `${e.feed ? `<button class="pd-eppshow" type="button" data-pshow="${esc(e.feed)}">${esc(e.show || "")}</button>` : `<div class="pd-eppshow">${esc(e.show || "")}</div>`}`
+    + `<h2>${esc(e.title)}</h2><div class="d">${[podIsNew(e) ? '<span class="pd-new">New</span>' : "", esc(podAgo(e.date)), esc(podLen(e.dur))].filter(Boolean).join(" · ")}</div>`
+    + `<div class="pd-acts"><button class="pd-stream${on || p > 0 ? " acc" : ""}" type="button" data-pplay="${esc(e.id)}">${on && !audio.paused ? POD_PAUSE_I : POD_PLAY_I}${pill}</button><span class="grow"></span>${podDlBtn(e)}<button class="pd-dl" type="button" data-pmore="${esc(e.id)}" aria-label="More"><svg class="i"><use href="#i-more"/></svg></button></div>`
+    + (e.desc ? `<p class="pd-eppdesc">${esc(e.desc)}</p>` : "") + `</div>`;
+}
+
+// playing an episode: streamed, or from your phone if it's downloaded (the same address either way)
+function podPlayToggle(id) {
+  const e = POD.eps[id]; if (!e) return;
+  if (podNow(e)) { audio.paused ? audio.play() : audio.pause(); return; }
+  podPlay(e);
+}
+function podPlay(e) {
+  if (podIsPlayed(e)) { POD.played.delete(e.id); POD.gone.add("p:" + e.id); }
+  const key = "pod:" + e.id;
+  POD_META[key] = e;
+  try { localStorage.setItem("podNow", JSON.stringify(e)); } catch {}
+  player.pod = e;
+  player.original = player.queue = [key]; player.ctxLib = false; player.from = e.show || "Podcast";
+  player.autoAt = -1; player.added = 0; player.listFiles = new Set([key]); player.handPicked = new Set();
+  playAt(0);
+}
+function podStartAudio(e) {   // called by playAt for an episode
+  if (nativeAudio) nativeAudio.stop();
+  audio = htmlAudio;
+  htmlAudio.src = podMedia(e);
+  POD.rate = podShowRates()[e.feed] || podRateDef();   // this show's own speed, or the default
+  htmlAudio.playbackRate = POD.rate;
+  htmlAudio.volume = sleepFade();
+  const pos = POD.pos[e.id];
+  if (pos > 5) htmlAudio.addEventListener("loadedmetadata", () => {
+    if (player.pod && player.pod.id === e.id && (!htmlAudio.duration || pos < htmlAudio.duration - 10)) htmlAudio.currentTime = pos;
+  }, {once: true});
+  htmlAudio.play().catch(() => {});
+  podMode(true);
+  setQLine([e.show, podAgo(e.date)].filter(Boolean).join(" · "));
+}
+function podMode(on) {   // the player's buttons while an episode plays: speed, back, forward
+  document.body.classList.toggle("pod-mode", on);
+  fpvApply();
+  const ids = ["fpPrev", "fpNext", "fpShuffle"];   // the repeat/queue buttons stay as in the music player
+  if (!POD.orig) POD.orig = Object.fromEntries(ids.map(id => [id, $(id).innerHTML]));
+  if (on) {
+    const s = podS();
+    $("fpPrev").innerHTML = `<span class="pd-skip"><svg class="i"><use href="#i-skipb"/></svg><em>${s.skip_back || 15}</em></span>`;
+    $("fpNext").innerHTML = `<span class="pd-skip"><svg class="i"><use href="#i-skipf"/></svg><em>${s.skip_fwd || 30}</em></span>`;
+    $("fpShuffle").innerHTML = podRateHtml(); $("fpShuffle").className = "";
+    const ts = document.querySelector("#fp .t-shuf"); if (ts) { POD.origTs = POD.origTs || ts.innerHTML; ts.innerHTML = podRateHtml(); }   // Pills: the speed in its shuffle place
+  } else {
+    for (const id of ids) $(id).innerHTML = POD.orig[id];
+    const ts = document.querySelector("#fp .t-shuf"); if (ts && POD.origTs) ts.innerHTML = POD.origTs;
+    shuffleUi();
+  }
+}
+function podSkip(d) {
+  if (!audio.duration && !audio.currentTime) return;
+  audio.currentTime = Math.max(0, Math.min((audio.duration || 1e9) - 1, (audio.currentTime || 0) + d));
+}
+function podSpeedMenu() {
+  const e = player.pod, show = e && e.show ? e.show : "this show";
+  const paint = () => {
+    const own = e && e.feed in podShowRates();
+    $("acMenu").innerHTML = POD_RATES.map((r, n) => `<button data-n="${n}">${ico(r === POD.rate ? "check" : "clock")}${r}×</button>`).join("")
+      + (e && e.feed ? `<button data-keep>${ico(own ? "check" : "dot")}Always use this speed for ${esc(show)}</button>` : "");
+    $("acSub").textContent = own ? `${show} keeps its own speed` : `Default speed ${podRateDef()}× (Settings)`;
+  };
+  $("acImg").style.display = "none"; $("acTitle").textContent = "Playback speed";
+  paint();
+  $("acMenu").onclick = ev => {
+    const b = ev.target.closest("button"); if (!b) return;
+    if (b.hasAttribute("data-keep")) {   // on: this show remembers the speed; off: back to the default
+      const own = e.feed in podShowRates();
+      podSaveShowRate(e.feed, own ? null : POD.rate);
+      if (own) podSetRate(podRateDef());
+      toast(own ? `${show}: default speed` : `${show}: always ${POD.rate}×`);
+      return paint();
+    }
+    closeSheets(); podSetRate(POD_RATES[+b.dataset.n]);
+  };
+  openSheet("actSheet");
+}
+function podSetRate(r) {   // this episode now; a show with its own speed remembers the change
+  POD.rate = r;
+  if (player.pod && player.pod.feed in podShowRates()) podSaveShowRate(player.pod.feed, r);
+  if (player.pod) { htmlAudio.playbackRate = r; $("fpShuffle").innerHTML = podRateHtml(); const ts = document.querySelector("#fp .t-shuf"); if (ts) ts.innerHTML = podRateHtml(); }
+}
+// the speed button: a small drop-down of speeds just above it (tap one; tap outside to close)
+const podRateHtml = () => `<b class="pd-rate">${POD.rate}×<svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg></b>`;
+function podRatePop() {
+  let m = $("podRatePop");
+  if (m) { m.remove(); return; }
+  const at = $("fpShuffle").offsetParent ? $("fpShuffle") : document.querySelector("#fp .t-shuf") || $("fpShuffle");   // Pills: its own speed button
+  const e = player.pod, own = e && e.feed in podShowRates(), b = at.getBoundingClientRect();
+  m = document.createElement("div"); m.id = "podRatePop"; m.className = "pd-pop";
+  m.innerHTML = POD_RATES.slice().reverse().map(r => `<button type="button" data-r="${r}" class="${r === POD.rate ? "on" : ""}">${r}×${r === POD.rate ? '<svg class="i"><use href="#i-check"/></svg>' : ""}</button>`).join("")
+    + (e && e.feed ? `<button type="button" class="keep${own ? " on" : ""}" data-keep>${own ? '<svg class="i"><use href="#i-check"/></svg>' : '<svg class="i"><use href="#i-dot"/></svg>'}Always for this show</button>` : "");
+  $("fp").appendChild(m);
+  const fb = $("fp").getBoundingClientRect();
+  m.style.left = Math.max(10, Math.min(b.left - fb.left, fb.width - m.offsetWidth - 10)) + "px";
+  m.style.bottom = (fb.bottom - b.top + 6) + "px";
+  const close = ev => { if (ev && m.contains(ev.target)) return; m.remove(); document.removeEventListener("pointerdown", close, true); };
+  setTimeout(() => document.addEventListener("pointerdown", close, true));
+  m.onclick = ev => {
+    const x = ev.target.closest("button"); if (!x) return;
+    if (x.hasAttribute("data-keep")) {
+      podSaveShowRate(e.feed, own ? null : POD.rate);
+      if (own) podSetRate(podRateDef());
+      toast(own ? `${e.show || "This show"}: default speed` : `${e.show || "This show"}: always ${POD.rate}×`);
+    } else podSetRate(+x.dataset.r);
+    close();
+  };
+}
+function podCycleRate() { const R = [1, 1.2, 1.5, 1.75, 2, 0.8], i = R.indexOf(POD.rate); podSetRate(R[(i + 1) % R.length]); toast(`Playback speed ${POD.rate}×`); }
+function podEnded() {
+  const e = player.pod; if (!e) return;
+  podMarkPlayed(e, true);
+  audio.pause();
+}
+htmlAudio.addEventListener("timeupdate", () => {   // where you are in an episode (to carry on from there), and played once nearly done
+  const e = player.pod; if (!e || audio !== htmlAudio) return;
+  const t = htmlAudio.currentTime, d = htmlAudio.duration;
+  if (!t || !d || !isFinite(d)) return;
+  if (!e.dur) e.dur = d;
+  const now = Date.now();
+  if (now - POD.saveAt > 4000) {
+    POD.saveAt = now; POD.pos[e.id] = t;
+    const keys = Object.keys(POD.pos); if (keys.length > 400) for (const k of keys.slice(0, keys.length - 400)) delete POD.pos[k];
+    try { localStorage.setItem("podPos", JSON.stringify(POD.pos)); } catch {}
+  }
+  if (!POD.played.has(e.id) && d - t < 20 && t / d > 0.9) podMarkPlayed(e, true);
+});
+for (const ev of ["play", "pause"]) htmlAudio.addEventListener(ev, () => { if (player.pod || document.querySelector("[data-pplay]")) podRepaint(); });
+
+// the first-start question
+async function podChoose(yes) {
+  const loc = (navigator.language || "en-GB").split("-");
+  try {
+    await api("/api/pod/choose", {on: yes, lang: loc[0], country: (loc[1] || "").toLowerCase()});
+    state = await api("/api/state");
+    if (yes) { podEnable(); toast("Podcasts are on. You'll find them in the Podcasts tab."); }
+    view = null; route();
+  } catch (e) { toast(e.message); }
+}
+$("podYes").onclick = () => podChoose(true);
+$("podNo").onclick = () => podChoose(false);
+function podEnable() {   // podcasts are running: the tab appears
+  if (POD.on) return;
+  POD.on = true;
+  if (!TABS.includes("pods")) TABS.push("pods");
+  if (!$("tabs").querySelector('[data-tab="pods"]')) {
+    $("tabs").insertAdjacentHTML("beforeend", '<button data-tab="pods"><svg class="i"><use href="#i-pod"/></svg>Podcasts</button>');
+    $("tabs").lastElementChild.onclick = () => show("pods");
+  }
+  api("/api/pod/meta").then(m => { POD.meta = m; }).catch(() => {});
+}
+function podOnState() {
+  const p = state && state.pods; if (!p) return;
+  if (p.on && !POD.on) podEnable();
+  if (!POD.on) return;
+  const was = POD.dl; POD.dl = p.dl || {};
+  let changed = Object.keys(was).length !== Object.keys(POD.dl).length;
+  let fin = 0;
+  for (const id of Object.keys(was)) if (POD.dl[id] === undefined) { POD.done.add(id); POD.gone.delete(id); changed = true; fin++; }
+  if (changed) {
+    podRepaint(); if (podOnDl() || (view === "pods" && podTab() === "dl")) api("/api/pod/downloads").then(r => { POD.dlQuick = POD.dlList = r; podPaintDl(); }).catch(() => {});
+    if (POD.home) POD.home.downloads = (POD.home.downloads || 0) + fin;
+    if (fin) api("/api/pod/downloads").then(r => { POD.dlQuick = r; if (view === "pods" && POD.home) podPaintHome(); }).catch(() => {});
+    else if (view === "pods" && POD.home) podPaintHome();   // the Downloads entry's counts
+  }
+  podRings();
+}
+
+// clicks on the podcast pages
+for (const box of ["v-pods", "v-podsub"]) $(box).addEventListener("click", ev => {
+  const t = ev.target, c = sel => t.closest(sel);
+  let el;
+  if ((el = c("[data-pplay]"))) return podPlayToggle(el.dataset.pplay);
+  if ((el = c("[data-pring]"))) return;   // downloading: nothing to do yet
+  if ((el = c("[data-prow]"))) return podPlayToggle(el.dataset.prow);
+  if ((el = c("[data-pdlg]"))) { const k = el.dataset.pdlg; POD.dlOpen.has(k) ? POD.dlOpen.delete(k) : POD.dlOpen.add(k); return podPaintDl(); }
+  if ((el = c("[data-pdlshow]"))) { POD.dlShowOff = false; return podSub("dlshow", el.dataset.pdlshow); }
+  if ((el = c("[data-pdl]"))) return podDl(el.dataset.pdl);
+  if ((el = c("[data-pmore]"))) { const e = POD.eps[el.dataset.pmore]; if (e) podEpMenu(e); return; }
+  if ((el = c("[data-pfol]"))) return podFollow(el.dataset.pfol);
+  if ((el = c("[data-pauto]"))) return podAuto(el.dataset.pauto);
+  if ((el = c("[data-phost]"))) return podSub("host", el.dataset.phost);
+  if (c("[data-pcharts]")) { POD.genre = ""; return podSub("charts"); }
+  if ((el = c("[data-pgpage]"))) return podSub("genre", el.dataset.pgpage);
+  if (c("[data-pnewmore]")) { POD.newShown = (POD.newShown || 7) + 6; return podPaintHome(); }
+  if (c("[data-pdls]")) return podSub("downloads");
+  if ((el = c("[data-phtab]"))) return podSetTab(el.dataset.phtab);
+  if ((el = c("[data-pgenre]"))) { POD.genre = el.dataset.pgenre; return podChartsPage(); }
+  if (c("[data-pcc]")) return podPickCountry(() => { if (view === "podsub") podChartsPage(); });
+  if (c("[data-plang]")) return podPickLangs(() => { if (view === "podsub") podChartsPage(); });
+  if (c("[data-psort]")) return podPickFrom("Sort episodes", POD_SORTS, POD.epSort || "new", v => { POD.epSort = v; POD.epLimit = 50; scrollTo(0, document.querySelector("#v-podsub .pd-sortbtn").getBoundingClientRect().top + scrollY - 90); podPaintShow(); });
+  if (c("[data-pmoreeps]")) { POD.epLimit = (POD.epLimit || 50) + 50; return podPaintShow(); }
+  if (c("[data-pdesc]")) return c("[data-pdesc]").classList.toggle("open");
+  if ((el = c("[data-pexp]")) && (el.classList.contains("can") || el.classList.contains("open"))) { ev.stopPropagation(); return el.classList.toggle("open"); }
+  if (c("[data-preload]")) return podHome(true);
+  if ((el = c("[data-pagain]"))) { const top = POD.stack[POD.stack.length - 1]; if (top) podSub(top.type, top.arg, false); return; }
+  if ((el = c("[data-pshow]"))) { POD.epLimit = 50; return podSub("show", el.dataset.pshow); }
+  if ((el = c("[data-pe]"))) { const e = POD.eps[el.dataset.pe]; if (e) podEpMenu(e); }
+});
+function podOpenSearch(inp) {
+  const q = inp.value, at = inp.selectionStart ?? q.length;
+  POD.stack.push({type: "search", arg: q});
+  show("podsub"); podSearchPage(q);
+  const n = $("v-podsub").querySelector("#podQ");   // carry on typing in the search page's box
+  n.focus({preventScroll: true}); try { n.setSelectionRange(at, at); } catch {}
+}
+$("v-pods").addEventListener("input", ev => { if (ev.target.id === "podQ" && ev.target.value.trim()) podOpenSearch(ev.target); });
+$("v-podsub").addEventListener("input", ev => { if (ev.target.id === "podQ") podSearchGo(ev.target.value, 450); });
+for (const box of ["v-pods", "v-podsub"]) $(box).addEventListener("keydown", ev => {
+  if (ev.target.id !== "podQ" || ev.key !== "Enter") return;
+  if (box === "v-podsub") podSearchGo(ev.target.value, 0);   // search now (the keyboard goes away)
+  else if (ev.target.value.trim()) podOpenSearch(ev.target);
+});
+
+// Settings › Podcasts (off: just the switch, at the very bottom of Settings)
+async function podSettingsPaint() {
+  try { POD.meta = await api("/api/pod/meta"); } catch {}
+  const st = (state && state.pods) || {}, s = (POD.meta && POD.meta.settings) || {enabled: st.enabled};
+  const enabled = !!s.enabled, running = POD.meta ? !!POD.meta.on : !!st.on, restart = enabled !== running;
+  $("podOn").checked = enabled;
+  $("podSub").textContent = enabled ? "" : "Off. Nothing to do with podcasts runs.";
+  $("podSub").classList.toggle("hidden", enabled);
+  $("podRestart").classList.toggle("hidden", !restart);
+  $("podRestartTxt").textContent = enabled ? "Restart Rover to turn podcasts on." : "Restart Rover to turn podcasts off.";
+  const rows = enabled && running && !restart;
+  for (const r of document.querySelectorAll("#podSec .pod-row")) r.classList.toggle("hidden", !rows);
+  if (POD.meta) {
+    const ln = Object.fromEntries(POD.meta.langs), cn = Object.fromEntries(POD.meta.countries);
+    $("podLangsV").textContent = (s.langs || []).length ? s.langs.map(l => ln[l] || l).join(", ") : "Any language";
+    $("podCountryV").textContent = cn[s.country] || (s.country || "gb").toUpperCase();
+    $("podNetV").textContent = s.auto_wifi ? "Wi-Fi only" : "Any network";
+    $("podKeepV").textContent = +s.keep ? `Latest ${s.keep} per show` : "All of them";
+    $("podRm").checked = !!s.remove_played;
+    $("podSkipBV").textContent = `${s.skip_back} seconds`; $("podSkipFV").textContent = `${s.skip_fwd} seconds`;
+  }
+  $("podRateDefV").textContent = `${podRateDef()}×`;
+  $("podEpArt").checked = podEpArtOn();
+  $("podStyleV").textContent = (FPV_ALL.find(([k]) => k === podStyle()) || [, "Same as music"])[1];
+  const sec = $("podSec"), app = document.querySelector('#v-settings .set-sec[data-sec="app"]'), pb = $("playbackSec");
+  if (sec && app && pb) { if (enabled) pb.after(sec); else app.after(sec); }
+}
+async function podSave(ch) {
+  const loc = (navigator.language || "en-GB").split("-");
+  const r = await api("/api/pod/settings", {...ch, lang: loc[0], country: (loc[1] || "").toLowerCase()});
+  if (POD.meta) POD.meta.settings = r.settings;
+  POD.charts = {}; POD.homeAt = 0;
+  podSettingsPaint();
+  return r;
+}
+$("podOn").onchange = () => podSave({enabled: $("podOn").checked}).catch(e => toast(e.message));
+$("podRestartBtn").onclick = () => { if (APP && APP.restart) APP.restart(); else location.reload(); };
+function podPickLangs(done) {
+  if (!POD.meta) return;
+  const pick = () => pickList("Podcast languages", true, () => POD.meta.langs.map(([k, l]) => {
+    const on = (podS().langs || []).includes(k);
+    return {key: k, text: l, html: `<div class="t"><b style="font-weight:${on ? 650 : 500}">${esc(l)}</b></div>${on ? '<svg class="i" style="color:var(--accent);flex:none"><use href="#i-check"/></svg>' : ""}`};
+  }), async k => {
+    const cur = new Set(podS().langs || []);
+    cur.has(k) ? cur.delete(k) : cur.add(k);
+    try { await podSave({langs: [...cur]}); } catch (e) { toast(e.message); }
+    const q = $("pkQ").value; pick(); $("pkQ").value = q; $("pkQ").dispatchEvent(new Event("input"));
+    if (done) done();
+  });
+  pick();
+}
+function podPickCountry(done) {
+  if (!POD.meta) return;
+  pickList("Charts country", true, () => POD.meta.countries.map(([k, n]) => ({key: k, text: n,
+    html: `<div class="t"><b style="font-weight:${k === podS().country ? 650 : 500}">${esc(n)}</b></div>${k === podS().country ? '<svg class="i" style="color:var(--accent);flex:none"><use href="#i-check"/></svg>' : ""}`})),
+    async k => { closeSheets(); POD.cc = k; try { await podSave({country: k}); } catch (e) { toast(e.message); } if (done) done(); });
+}
+function podPickFrom(title, opts, cur, save) {
+  $("acImg").style.display = "none"; $("acTitle").textContent = title; $("acSub").textContent = "";
+  $("acMenu").innerHTML = opts.map(([v, l], n) => `<button data-n="${n}">${ico(String(v) === String(cur) ? "check" : "dot")}${esc(l)}</button>`).join("");
+  $("acMenu").onclick = ev => { const b = ev.target.closest("button"); if (!b) return; closeSheets(); save(opts[+b.dataset.n][0]); };
+  openSheet("actSheet");
+}
+$("podLangs").onclick = () => podPickLangs();
+$("podEpArt").onchange = () => { try { localStorage.setItem("podEpArt", $("podEpArt").checked ? "1" : "0"); } catch {} };
+// hold an episode's picture to see it bigger (a plain tap does what tapping the episode does, so it can't open by accident)
+(() => {
+  let t = 0, x0 = 0, y0 = 0, fired = false;
+  for (const box of [$("v-podsub"), $("v-pods")]) {
+  box.addEventListener("pointerdown", ev => {
+    const img = ev.target.closest("img[data-pzoom]"), row = !img && ev.target.closest("[data-phold]"); fired = false; clearTimeout(t); if (!img && !row) return;
+    x0 = ev.clientX; y0 = ev.clientY;
+    t = setTimeout(() => { fired = true; try { navigator.vibrate && navigator.vibrate(12); } catch {}
+      if (img) podZoom(img.src); else { const e = POD.eps[row.dataset.phold]; if (e) podEpMenu(e); } }, 450);
+  });
+  const stop = () => clearTimeout(t);
+  box.addEventListener("pointerup", stop); box.addEventListener("pointercancel", stop);
+  box.addEventListener("pointermove", ev => { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 10) stop(); });
+  box.addEventListener("click", ev => { if (fired) { fired = false; ev.stopPropagation(); ev.preventDefault(); } }, true);
+  box.addEventListener("contextmenu", ev => { if (ev.target.closest("img[data-pzoom], [data-phold]")) ev.preventDefault(); });
+  }
+})();
+function podZoom(src) {
+  if ($("podZoom")) return;
+  const z = document.createElement("div"); z.id = "podZoom"; z.innerHTML = `<img src="${esc(src)}" alt="">`;
+  z.onclick = () => z.remove();
+  document.body.appendChild(z);
+}
+$("podStyle").onclick = () => pickPodStyle(() => { $("podStyleV").textContent = (FPV_ALL.find(([k]) => k === podStyle()) || [, "Same as music"])[1]; });
+$("podCountry").onclick = () => podPickCountry();
+$("podNet").onclick = () => podPickFrom("Download new episodes", [[true, "Wi-Fi only"], [false, "Any network"]], podS().auto_wifi, v => podSave({auto_wifi: v}).catch(e => toast(e.message)));
+$("podKeep").onclick = () => podPickFrom("Keep downloaded episodes", [[1, "Latest 1 per show"], [3, "Latest 3 per show"], [5, "Latest 5 per show"], [10, "Latest 10 per show"], [0, "All of them"]], podS().keep, v => podSave({keep: v}).catch(e => toast(e.message)));
+$("podRm").onchange = () => podSave({remove_played: $("podRm").checked}).catch(e => toast(e.message));
+const POD_SKIPS = [5, 10, 15, 30].map(n => [n, `${n} seconds`]);
+$("podSkipB").onclick = () => podPickFrom("Skip back", POD_SKIPS, podS().skip_back, v => podSave({skip_back: v}).then(() => { if (player.pod) { podMode(true); mediaSync(true); } }).catch(e => toast(e.message)));
+$("podSkipF").onclick = () => podPickFrom("Skip forward", POD_SKIPS, podS().skip_fwd, v => podSave({skip_fwd: v}).then(() => { if (player.pod) { podMode(true); mediaSync(true); } }).catch(e => toast(e.message)));
+$("podRateDef").onclick = () => podPickFrom("Default speed", POD_RATES.map(r => [r, `${r}×`]), podRateDef(), v => {
+  try { localStorage.setItem("podRateDef", String(v)); } catch {}
+  $("podRateDefV").textContent = `${v}×`;
+  if (player.pod && !(player.pod.feed in podShowRates())) podSetRate(v);   // the episode playing now follows, unless its show has its own
+});
+$("podDel").onclick = async () => {
+  if (!await askBox({title: "Delete downloaded episodes?", text: "Every downloaded episode is deleted. You can still stream them.", ok: "Delete", danger: true})) return;
+  try { await api("/api/pod/delete_all", {}); POD.done.clear(); toast("Downloaded episodes deleted"); podSettingsPaint(); } catch (e) { toast(e.message); }
+};
+// the last episode you played, so the player can show it again after a restart
+try { const e = JSON.parse(localStorage.getItem("podNow") || "null"); if (e && e.id) POD_META["pod:" + e.id] = e; } catch {}
+
 window.androidBack = () => {   // the back gesture closes whatever is on top first
   if (askDone) { $("askNo").click(); return true; }   // a Rover pop-up
   if ($("ddMenu").classList.contains("on")) { $("ddScrim").click(); return true; }
+  if ($("podRatePop")) { $("podRatePop").remove(); return true; }   // the speed drop-down
+  if ($("podZoom")) { $("podZoom").remove(); return true; }   // an episode's picture, held to see it bigger
   if (document.querySelector(".sheet.on")) { closeSheets(); return true; }   // a menu, even one opened over the full-screen player
   if ($("fpLy").classList.contains("on")) { closeLyrics(); return true; }
   if ($("fpQ").classList.contains("on")) { $("fpQ").classList.remove("on"); return true; }

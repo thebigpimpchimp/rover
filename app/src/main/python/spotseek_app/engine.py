@@ -1347,26 +1347,69 @@ class Engine:
     # ---- offline mode (Settings): no downloading, no sharing, nothing fetched; just play what you have ----
     OFFLINE_FILE = os.path.join(DATA_DIR, "offline.json")
 
-    @property
-    def offline(self):
+    # Music and podcasts each have their own Offline mode, and each can also come on by itself on mobile data.
+    def _offline_load(self):
         if not hasattr(self, "_offline"):
             try:
                 with open(self.OFFLINE_FILE) as f:
-                    self._offline = bool(json.load(f).get("on"))
+                    d = json.load(f)
             except Exception:
-                self._offline = False
+                d = {}
+            self._offline = bool(d.get("on"))
+            old = d.get("auto")   # the earlier single choice: off / all / music / pods
+            self._offline_pods = bool(d.get("pods_on", self._offline))   # before, Offline mode covered podcasts too
+            self._auto_music = bool(d.get("auto_music", old in ("all", "music")))
+            self._auto_pods = bool(d.get("auto_pods", old in ("all", "pods")))
+
+    @property
+    def offline_manual(self):
+        self._offline_load()
         return self._offline
 
-    def set_offline(self, on):
-        self._offline = bool(on)
+    @property
+    def pods_manual(self):
+        self._offline_load()
+        return self._offline_pods
+
+    @property
+    def auto_offline(self):   # {"music": bool, "pods": bool}
+        self._offline_load()
+        return {"music": self._auto_music, "pods": self._auto_pods}
+
+    @property
+    def offline(self):
+        """Music offline: switched on in Settings, or on mobile data with 'Go offline on mobile data'."""
+        self._offline_load()
+        return self._offline or (self.on_mobile and self._auto_music)
+
+    @property
+    def pods_offline(self):
+        """Podcasts offline: their own Offline mode, or on mobile data with their 'Go offline on mobile data'."""
+        self._offline_load()
+        return self._offline_pods or (self.on_mobile and self._auto_pods)
+
+    def _offline_save(self):
         try:
             os.makedirs(DATA_DIR, exist_ok=True)
             with open(self.OFFLINE_FILE, "w") as f:
-                json.dump({"on": self._offline}, f)
+                json.dump({"on": self._offline, "pods_on": self._offline_pods,
+                           "auto_music": self._auto_music, "auto_pods": self._auto_pods}, f)
         except Exception:
             pass
         self._net_update()
         self._shares_changed()
+
+    def set_offline(self, on=None, pods_on=None, auto_music=None, auto_pods=None):
+        self._offline_load()
+        if on is not None:
+            self._offline = bool(on)
+        if pods_on is not None:
+            self._offline_pods = bool(pods_on)
+        if auto_music is not None:
+            self._auto_music = bool(auto_music)
+        if auto_pods is not None:
+            self._auto_pods = bool(auto_pods)
+        self._offline_save()
 
     def block_reason(self):
         if self.offline:
@@ -1500,7 +1543,7 @@ class Engine:
             for jj in jobs:
                 jj["line"] = pos.get(jj["id"]) or 0
             return {"jobs": jobs, "client": dict(self.client_info), "parallel": self.parallel(), "counts_ver": self.library.counts_ver,
-                    "network": {"offline": self.offline, "mobile": self.on_mobile, "sharing": self.sharing_state(), "waiting": self.downloads_blocked(), "reason": self.block_reason(),
+                    "network": {"offline": self.offline, "offline_manual": self.offline_manual, "pods_manual": self.pods_manual, "auto_offline": self.auto_offline, "pods_offline": self.pods_offline, "mobile": self.on_mobile, "sharing": self.sharing_state(), "waiting": self.downloads_blocked(), "reason": self.block_reason(),
                                 "schedule": {"on": bool(self.cfg["search"].get("schedule_on")),
                                              "from": self.cfg["search"].get("schedule_from", 1), "to": self.cfg["search"].get("schedule_to", 7)}},
                     "storage": self.cfg["storage"]}

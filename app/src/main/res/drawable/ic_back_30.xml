@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Back 30 seconds: lock screen and notification button while a podcast plays -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M12,4.6 A7.4,7.4 0 1,1 5.6,8.3"/>
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M13.9,2.7 L12,4.6 L13.9,6.5"/>
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.25" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M8.80,9.70 L11.10,9.70 L9.75,11.80 A1.45,1.55 0 1,1 8.70,14.45 M14.05,9.70 A1.30,2.60 0 1,0 14.05,14.90 A1.30,2.60 0 1,0 14.05,9.70"/>
+</vector>

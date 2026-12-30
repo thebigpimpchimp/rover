@@ -28,6 +28,7 @@ class MediaControls private constructor(private val ctx: Context) {
     companion object {
         private const val CHANNEL = "media"; private const val ID = 2
         const val ACTION_SHUFFLE = "rover.shuffle"; const val ACTION_LIKE = "rover.like"; const val ACTION_STAR = "rover.star"
+        const val ACTION_BACK = "rover.skipb"; const val ACTION_FWD = "rover.skipf"   // podcasts: back / forward by seconds
         @Volatile private var inst: MediaControls? = null
         fun get(c: Context): MediaControls = inst ?: synchronized(this) { inst ?: MediaControls(c.applicationContext).also { inst = it } }
         fun existing(): MediaControls? = inst
@@ -48,6 +49,9 @@ class MediaControls private constructor(private val ctx: Context) {
     @Volatile private var art: Bitmap? = null
     @Volatile private var liked = false
     @Volatile private var starred = false
+    @Volatile private var pod = false        // a podcast episode: back/forward by seconds instead of previous/next
+    @Volatile private var backSec = 15
+    @Volatile private var fwdSec = 30
 
     init {
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Now playing", NotificationManager.IMPORTANCE_LOW).apply {
@@ -62,7 +66,8 @@ class MediaControls private constructor(private val ctx: Context) {
             override fun onSeekTo(pos: Long) = command("seek:${pos / 1000.0}")
             override fun onStop() = command("pause")
             override fun onCustomAction(action: String, extras: Bundle?) {
-                when (action) { ACTION_SHUFFLE -> command("shuffle"); ACTION_LIKE -> command("like"); ACTION_STAR -> command("star") }
+                when (action) { ACTION_SHUFFLE -> command("shuffle"); ACTION_LIKE -> command("like"); ACTION_STAR -> command("star")
+                    ACTION_BACK -> command("skipb"); ACTION_FWD -> command("skipf") }
             }
             // Android Auto / the media controls picked something to play
             override fun onPlayFromMediaId(mediaId: String, extras: Bundle?) = playFromId(mediaId)
@@ -95,6 +100,7 @@ class MediaControls private constructor(private val ctx: Context) {
                 c == "shuffle" -> NativePlayer.toggleShuffle()
                 c == "like" -> like()
                 c == "star" -> star()
+                c == "skipb" || c == "skipf" -> { }   // only the app plays podcasts
                 c.startsWith("seek:") -> NativePlayer.seekTo(((c.removePrefix("seek:").toDoubleOrNull() ?: 0.0) * 1000).toLong())
             }
         } else {
@@ -175,6 +181,7 @@ class MediaControls private constructor(private val ctx: Context) {
         if (o.has("starred")) starred = o.optBoolean("starred")
         title = o.optString("title"); artist = o.optString("artist"); album = o.optString("album"); file = f
         playing = o.optBoolean("playing"); shuffled = o.optBoolean("shuffled")
+        pod = o.optBoolean("pod"); backSec = o.optInt("back", 15); fwdSec = o.optInt("fwd", 30)
         posMs = (o.optDouble("pos", 0.0) * 1000).toLong(); durMs = (o.optDouble("dur", 0.0) * 1000).toLong()
         loadArt(f.ifBlank { o.optString("art") }, o.optString("art").ifBlank { null })
         if (f.isNotBlank()) Recent.save(ctx, NativePlayer.Song(f, title, artist, ""), album)
@@ -185,7 +192,7 @@ class MediaControls private constructor(private val ctx: Context) {
     fun showNative(s: NativePlayer.Song, isPlaying: Boolean, pos: Long, dur: Long, from: String, isShuffled: Boolean) {
         val changed = s.file != file
         if (changed) liked = false
-        title = s.title; artist = s.artist; album = from; file = s.file
+        title = s.title; artist = s.artist; album = from; file = s.file; pod = false
         if (changed) refreshStar(s.file)
         playing = isPlaying; posMs = pos; durMs = dur; shuffled = isShuffled
         loadArt(s.file, null)
@@ -221,7 +228,17 @@ class MediaControls private constructor(private val ctx: Context) {
         if (file.isNotBlank()) meta.putString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI, RoverLibrary.artUri(file).toString())
         art?.let { meta.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, it) }
         session.setMetadata(meta.build())
-        val st = PlaybackState.Builder()
+        val stB = PlaybackState.Builder()
+        if (pod) {
+            // no previous/next: the lock screen and quick settings fill those places with these two, in this order
+            stB.setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
+                    PlaybackState.ACTION_SEEK_TO or PlaybackState.ACTION_STOP or PlaybackState.ACTION_PLAY_FROM_MEDIA_ID or PlaybackState.ACTION_PLAY_FROM_SEARCH)
+                .setState(if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, posMs, if (playing) 1f else 0f)
+                .addCustomAction(PlaybackState.CustomAction.Builder(ACTION_BACK, "Back $backSec seconds", backIcon()).build())
+                .addCustomAction(PlaybackState.CustomAction.Builder(ACTION_FWD, "Forward $fwdSec seconds", fwdIcon()).build())
+            session.setPlaybackState(stB.build())
+        }
+        val st = if (pod) null else stB
             .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
                     PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or
                     PlaybackState.ACTION_SEEK_TO or PlaybackState.ACTION_STOP or
@@ -234,15 +251,17 @@ class MediaControls private constructor(private val ctx: Context) {
             .addCustomAction(PlaybackState.CustomAction.Builder(ACTION_LIKE, if (liked) "In Liked Songs" else "Add to Liked Songs",
                 if (liked) R.drawable.ic_heart_on else R.drawable.ic_heart).build())
             .build()
-        session.setPlaybackState(st)
+        if (st != null) session.setPlaybackState(st)
         if (!showNotification || title.isBlank()) return
 
-        val prev = Notification.Action.Builder(Icon.createWithResource(ctx, android.R.drawable.ic_media_previous), "Previous", button("prev", 11)).build()
+        val prev = if (pod) Notification.Action.Builder(Icon.createWithResource(ctx, backIcon()), "Back $backSec seconds", button("skipb", 15)).build()
+            else Notification.Action.Builder(Icon.createWithResource(ctx, android.R.drawable.ic_media_previous), "Previous", button("prev", 11)).build()
         val toggle = if (playing)
             Notification.Action.Builder(Icon.createWithResource(ctx, android.R.drawable.ic_media_pause), "Pause", button("pause", 12)).build()
         else
             Notification.Action.Builder(Icon.createWithResource(ctx, android.R.drawable.ic_media_play), "Play", button("play", 13)).build()
-        val next = Notification.Action.Builder(Icon.createWithResource(ctx, android.R.drawable.ic_media_next), "Next", button("next", 14)).build()
+        val next = if (pod) Notification.Action.Builder(Icon.createWithResource(ctx, fwdIcon()), "Forward $fwdSec seconds", button("skipf", 16)).build()
+            else Notification.Action.Builder(Icon.createWithResource(ctx, android.R.drawable.ic_media_next), "Next", button("next", 14)).build()
 
         val n = Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_rover)
@@ -260,6 +279,9 @@ class MediaControls private constructor(private val ctx: Context) {
             nm.notify(ID, n.build())
         } catch (_: Throwable) { }
     }
+
+    private fun backIcon() = when { backSec <= 5 -> R.drawable.ic_back_5; backSec <= 10 -> R.drawable.ic_back_10; backSec <= 15 -> R.drawable.ic_back_15; else -> R.drawable.ic_back_30 }
+    private fun fwdIcon() = when { fwdSec <= 5 -> R.drawable.ic_fwd_5; fwdSec <= 10 -> R.drawable.ic_fwd_10; fwdSec <= 15 -> R.drawable.ic_fwd_15; else -> R.drawable.ic_fwd_30 }
 
     fun release() {
         NativePlayer.stop()
