@@ -274,6 +274,7 @@
   .hold-tut small { display: block; font-size: calc(10.5px * var(--ts, 1)); font-weight: 700; letter-spacing: .8px; text-transform: uppercase; opacity: .65; }
   .hold-tut b { display: block; font-size: calc(13.5px * var(--ts, 1)); font-weight: max(400, calc(650 - var(--wd, 0))); }
   @keyframes tutIn { from { opacity: 0; transform: translateY(-4px); } }
+  img.img-bad { visibility: hidden; }   /* a picture that couldn't load: the tile behind shows instead of a broken icon */
   .sv-tick { color: var(--ok); } .sv-tick svg { stroke-width: 2.4; }
   #ppTracks .trk, #searchRes .trk, #searchRes .top-result.song, #popList .trk, #alTracks .trk { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   /* holding a song: it fills with the theme colour from the left; when the menu opens it flashes once */
@@ -367,6 +368,11 @@
   /* a sheet is open: only the sheet scrolls, never the page behind it */
   html.sheet-lock, html.sheet-lock body { overflow: hidden !important; overscroll-behavior: none; }
   .sheet { overscroll-behavior: contain; }
+  /* the song menu is long (12 items in the full player): it may use the screen up to the status bar, and if
+     it still doesn't fit (bigger text, a two-line title) the list scrolls, so Delete from phone is always reachable */
+  #actSheet { max-height: calc(100vh - var(--sat) - 12px); }
+  #actSheet > .grab, #actSheet > .sheet-head { flex: none; }
+  #actSheet > .menu { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   #scrim { touch-action: none; }
   .grab { width: 40px; height: 4px; background: var(--line); border-radius: 2.5px; margin: 0 auto 16px; flex: none; }
   .sheet-head { display: flex; gap: 14px; align-items: center; margin-bottom: 16px; }
@@ -674,6 +680,8 @@
   .fy-card .cov .dl.done { color: var(--ok); }
   .fy-card b { display: block; margin-top: 7px; font-size: calc(14px * var(--ts, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .fy-card span { display: block; font-size: calc(12.5px * var(--ts, 1)); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fy-pl { text-align: left; color: inherit; }
+  .fy-pl .cov .ph { width: 100%; height: 100%; display: grid; place-items: center; color: var(--dim); }
   .fy-art { flex: none; width: 104px; text-align: center; scroll-snap-align: start; color: inherit; }
   .fy-art img, .fy-art .ph { width: 104px; height: 104px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: var(--card2); font-size: 32px; }
   .fy-art b { display: block; margin-top: 7px; font-size: calc(13.5px * var(--ts, 1)); font-weight: max(300, calc(500 - var(--wd, 0))); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -3102,6 +3110,19 @@ async function poll() {
   setTimeout(poll, fast ? 1000 : 4000);
 }
 
+// pictures from the internet that fail to load (a network blip, a VPN, Deezer's servers): try once more after a
+// moment, then show a plain tile instead of the broken-picture icon. Covers of your own songs aren't affected.
+document.addEventListener("error", e => {
+  const im = e.target; if (!(im instanceof HTMLImageElement)) return;
+  const src = im.getAttribute("src") || "";
+  if (/^https?:/.test(src) && !src.startsWith(location.origin) && !im.dataset.retry) {
+    im.dataset.retry = "1";
+    setTimeout(() => { if (im.isConnected && im.getAttribute("src") === src) im.src = src + (src.includes("?") ? "&" : "?") + "r=1"; }, 1500);
+    return;
+  }
+  im.classList.add("img-bad");
+}, true);
+document.addEventListener("load", e => { if (e.target instanceof HTMLImageElement) e.target.classList.remove("img-bad"); }, true);
 /* ---------- sheets ---------- */
 function openSheet(id) { closeSheets(); $("scrim").classList.add("on"); $(id).classList.add("on"); if (id === "pickSheet" && !openSheet.keepSugg) $("pkSugg").innerHTML = ""; }
 function closeSheets() { $("scrim").classList.remove("on"); for (const s of document.querySelectorAll(".sheet.on")) s.classList.remove("on"); }
@@ -3109,7 +3130,12 @@ $("scrim").onclick = closeSheets;
 // whatever is open on top (a sheet, the full-screen player, a question, a menu): only it scrolls, never the page behind
 (() => {
   const tops = ["scrim", "fp", "ask", "ddScrim"].map(id => document.getElementById(id)).filter(Boolean);
-  const sync = () => document.documentElement.classList.toggle("sheet-lock", tops.some(e => e.classList.contains("on")));
+  let was = null;
+  const sync = () => {
+    const on = tops.some(e => e.classList.contains("on"));
+    document.documentElement.classList.toggle("sheet-lock", on);
+    if (on !== was) { was = on; try { const A = window.SpotseekAndroid; if (A && A.scrollLock) A.scrollLock(on); } catch {} }   // no phantom scroll bar while covered
+  };
   const mo = new MutationObserver(sync);
   for (const e of tops) mo.observe(e, {attributes: true, attributeFilter: ["class"]});
   sync();
@@ -3617,7 +3643,10 @@ async function loadForYou(force) {
   try {
     const seeds = fySeeds();
     const r = await api("/api/foryou", {seeds});
-    fyData = r.rows || []; fyAt = Date.now();
+    const rows = r.rows || [];
+    // Deezer was busy for part of it: keep a fuller page you already had, and ask again in 2 minutes (not 30)
+    if (!(r.partial && fyData && fyData.length > rows.length)) fyData = rows;
+    fyAt = r.partial ? Date.now() - 28 * 60 * 1000 : Date.now();
   } catch (e) { if (!fyData) { box.innerHTML = ""; box.classList.add("hidden"); $("albumEmpty").classList.remove("hidden"); } }
   fyLoading = false;
   renderForYou();
@@ -3639,7 +3668,9 @@ function renderForYou() {
   if (!fyData || !fyData.length) { box.innerHTML = ""; box.classList.add("hidden"); if (!$("albumQ").value.trim()) $("albumEmpty").classList.remove("hidden"); return; }
   box.innerHTML = `<div class="fy-h"><h3>For you</h3></div>` +
     fyData.map((row, r) => `<div class="fy-row"><div class="sec-h">${esc(row.title)}</div><div class="fy-cards">${
-      row.kind === "artists" ? row.items.map(a => `<button class="fy-art" type="button" data-fya="${esc(a.name)}">${a.image ? `<img src="${esc(a.image)}" alt="" loading="lazy">` : `<div class="ph">${esc((a.name || "?")[0])}</div>`}<b>${esc(a.name)}</b></button>`).join("")
+      row.kind === "playlists" ? row.items.map((pl, i) => `<button class="fy-card fy-pl" type="button" data-fyp="${r}:${i}"><div class="cov">${pl.image ? `<img src="${esc(pl.image)}" alt="" loading="lazy">` : `<div class="ph">${ico("list")}</div>`}</div>
+            <b>${esc(pl.name)}</b><span>${esc(pl.owner ? "By " + pl.owner : "Playlist")} · ${pl.total} songs</span></button>`).join("")
+      : row.kind === "artists" ? row.items.map(a => `<button class="fy-art" type="button" data-fya="${esc(a.name)}">${a.image ? `<img src="${esc(a.image)}" alt="" loading="lazy">` : `<div class="ph">${esc((a.name || "?")[0])}</div>`}<b>${esc(a.name)}</b></button>`).join("")
       : row.items.map((t, i) => { const job = fyJob(t), busy = isActive(job), done = job && job.phase === "done";
           return `<div class="fy-card"><div class="cov">${t.image ? `<img src="${esc(t.image)}" alt="" loading="lazy">` : ""}${pvButton({artist: t.artists[0], title: t.title, dur: t.duration, dz: t.dz})}
             <button class="dl${done ? " done" : ""}" type="button" data-fyr="${r}" data-fyi="${i}" aria-label="Download ${esc(t.title)}">${busy ? '<div class="spin" style="width:16px;height:16px"></div>' : `<svg class="i"><use href="#i-${done ? "check" : "down"}"/></svg>`}</button></div>
@@ -3655,6 +3686,12 @@ document.addEventListener("click", async e => {
       const hit = (r.artists || []).find(x => x.name.toLowerCase() === a.dataset.fya.toLowerCase()) || (r.artists || [])[0];
       if (hit) { ARTIST_NAMES[hit.id] = hit.name; sOpen("artist", hit.id); } else toast("Couldn't find that artist");
     } catch (err) { sOpen("artist", "dzq:" + a.dataset.fya); }   // Spotify busy: their page from Deezer
+    return;
+  }
+  const pc = e.target.closest("[data-fyp]");
+  if (pc) {   // a suggested playlist: the same page as public playlists in Search (preview it, download it all or just some)
+    const [r, i] = pc.dataset.fyp.split(":").map(Number), pl = fyData[r] && fyData[r].items[i]; if (!pl) return;
+    openPreview({id: pl.id, name: pl.name, image: pl.image, total: pl.total, auto: false, community: true, source: "deezer", owner: pl.owner});
     return;
   }
   const d = e.target.closest("[data-fyr]");

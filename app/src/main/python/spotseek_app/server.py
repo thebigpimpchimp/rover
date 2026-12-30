@@ -101,11 +101,17 @@ def dz_get(path, ttl=3600):
         hit = _dz_cache.get(path)
         if hit and now - hit[0] < ttl:
             return hit[1]
-    req = urllib.request.Request(DZ_API + path, headers={"User-Agent": "Rover"})
-    with urllib.request.urlopen(req, timeout=10) as r:
-        data = json.loads(r.read().decode("utf-8", "replace"))
-    if isinstance(data, dict) and data.get("error"):
-        raise LookupError(str(data["error"].get("message") or "Deezer error"))
+    for again in (True, False):
+        ss.dz_pace()   # one shared limit for every Deezer request (Deezer allows about 50 in 5 seconds)
+        req = urllib.request.Request(DZ_API + path, headers={"User-Agent": "Rover"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            data = json.loads(r.read().decode("utf-8", "replace"))
+        if isinstance(data, dict) and data.get("error"):
+            if again and str((data["error"] or {}).get("code")) == "4":   # "too many at once": wait a moment, try once more
+                time.sleep(3)
+                continue
+            raise LookupError(str(data["error"].get("message") or "Deezer error"))
+        break
     with _dz_lock:
         _dz_cache[path] = (now, data)
         if len(_dz_cache) > 400:
@@ -161,9 +167,10 @@ def dz_preview(q):
 
 
 def foryou(seeds, owned):
-    """Rows of recommendations from the artists you play most.
+    """Rows of recommendations from the artists you play most, and (second) whether any of it failed
+    (Deezer busy or unreachable), so the app asks again soon instead of keeping a thin page for 30 minutes.
     owned(artist, title) says whether a song is already in your library."""
-    rows, seen_tracks, lib_artists = [], set(), set()
+    rows, seen_tracks, lib_artists, failed = [], set(), set(), False
     try:
         for k, v in engine().library.songs.items():   # song keys start with the (normalised) artist
             lib_artists.add(k.split("|", 1)[0])
@@ -206,14 +213,32 @@ def foryou(seeds, owned):
                     rows.append({"kind": "artists", "title": f"Artists like {name}",
                                  "items": [{"name": a.get("name"), "image": a.get("picture_medium") or ""} for a in rel]})
         except Exception:
+            failed = True
             continue
+    # playlists other people made around the artists you play most (public Deezer playlists: open one to
+    # preview it and download all of it, or just the songs you like)
+    try:
+        pls, seen_pl = [], set()
+        for name in seeds[:3]:
+            n = 0
+            for p in dz_get("/search/playlist?" + urllib.parse.urlencode({"q": name, "limit": 10}), 86400).get("data") or []:
+                if p and p.get("id") and p["id"] not in seen_pl and (p.get("nb_tracks") or 0) >= 10:
+                    seen_pl.add(p["id"]); n += 1
+                    pls.append({"id": f"dz:{p['id']}", "name": p.get("title") or "", "owner": (p.get("user") or {}).get("name") or "Deezer",
+                                "image": p.get("picture_medium") or p.get("picture") or "", "total": p.get("nb_tracks") or 0})
+                    if n >= 4:   # up to 4 for each of your top artists
+                        break
+        if pls:
+            rows.insert(min(1, len(rows)), {"kind": "playlists", "title": "Playlists for you", "items": pls[:12]})
+    except Exception:
+        failed = True
     try:
         chart = tracks_of(dz_get("/chart/0/tracks?limit=50", 6 * 3600).get("data") or [], limit=16)
         if chart:
             rows.append({"kind": "tracks", "title": "Popular right now", "items": chart})
     except Exception:
-        pass
-    return rows
+        failed = True
+    return rows, failed
 
 
 def spotify_busy_text(sp):
@@ -1525,7 +1550,8 @@ class Handler(BaseHTTPRequestHandler):
                     k = eng.song_key(artist, title)
                     return k in lib.songs and lib._alive(k)
                 try:
-                    return self.send_json({"rows": foryou(seeds, owned)})
+                    rows, failed = foryou(seeds, owned)
+                    return self.send_json({"rows": rows, "partial": failed})
                 except Exception as e:
                     return self.send_json({"rows": [], "error": str(e)}, 503)
             if path == "/api/start":
@@ -1787,6 +1813,7 @@ def offline_keeper():
     """In the background, while online: save a picture of every artist you have a song by, and the
     release date of every album you have a song from, so both still show when you're offline.
     Each is only looked up once; a failed lookup (offline) just waits for the next round."""
+    ss.DZ_BG.on = True   # background: a smaller share of Deezer's limit, so what's on screen always comes first
     time.sleep(20)
     while True:
         try:

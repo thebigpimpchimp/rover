@@ -36,6 +36,10 @@ class Bridge(private val act: MainActivity) {
 
     @JavascriptInterface fun openFilesAccess() { act.runOnUiThread { act.openFilesAccess() } }
 
+    /** A menu or the full-screen player covers the page: Android's own scroll bar would still appear when you
+     *  swipe (the page behind is long, though it can't move), so it's switched off until it's uncovered. */
+    @JavascriptInterface fun scrollLock(on: Boolean) { act.runOnUiThread { act.web.isVerticalScrollBarEnabled = !on } }
+
     /** Spotify login opens in your browser; it comes back via spotseek://login. */
     @JavascriptInterface fun openExternal(url: String) {
         act.runOnUiThread {

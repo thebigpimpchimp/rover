@@ -95,6 +95,11 @@ class SpotifyBusy(Exception):
     it says so straight away, and asks nothing more until the wait is over."""
 
 
+class SpotifySlow(SpotifyBusy):
+    """Spotify can't be asked right now without waiting (Rover's own limit, or Spotify asked for a short pause).
+    Pages use Deezer instead straight away; nothing is blocked for later."""
+
+
 class Stopped(Exception):
     """Raised when the user presses Stop."""
 
@@ -414,15 +419,16 @@ class Spotify:
     _SENT = collections.deque()
 
     def _pace(self):
-        """At most 15 requests to Spotify in any 30 seconds: a burst is what gets an app limited for hours."""
+        """At most 60 requests to Spotify in any 30 seconds (far bigger bursts are what get an app limited for hours).
+        It never makes anything wait: at the limit it says so at once, and pages show Deezer's version instead.
+        (It used to sleep up to 30 seconds while holding a lock, so pages loaded forever.)"""
         with Spotify._PACE:
             now = time.time()
             while Spotify._SENT and now - Spotify._SENT[0] > 30:
                 Spotify._SENT.popleft()
-            if len(Spotify._SENT) >= 15:
-                time.sleep(max(0.0, 30 - (now - Spotify._SENT[0])) + 0.05)
-                Spotify._SENT.popleft()
-            Spotify._SENT.append(time.time())
+            if len(Spotify._SENT) >= 60:
+                raise SpotifySlow("Spotify is busy right now")
+            Spotify._SENT.append(now)
 
     def get(self, url):
         if not url.startswith("http"):
@@ -444,7 +450,9 @@ class Spotify:
                     if wait > 8:   # a long wait: don't hang (that's what kept pages loading forever); say so instead
                         self.busy_until = time.time() + wait
                         self._busy_check()
-                    time.sleep(wait + 1)
+                    if wait > 2:   # a short wait: use Deezer now rather than keep the page waiting
+                        raise SpotifySlow("Spotify is busy right now")
+                    time.sleep(wait + 0.5)
                 elif e.code == 401:
                     self.token["expires_at"] = 0
                 else:
@@ -741,14 +749,31 @@ _DZ_LOCK = threading.Lock()
 _DZ_LAST = [0.0]
 
 
+# Every Deezer request in Rover goes through one shared limit: Deezer allows about 50 in 5 seconds per phone.
+# What you're looking at can use up to 40 of them; background jobs (artist pictures, covers, dates) only 20,
+# so they never crowd out For you, search or an artist page. Set DZ_BG.on in a background thread.
+DZ_BG = threading.local()
+_DZ_SENT = collections.deque()
+
+
+def dz_pace():
+    limit = 20 if getattr(DZ_BG, "on", False) else 40
+    while True:
+        with _DZ_LOCK:
+            now = time.time()
+            while _DZ_SENT and now - _DZ_SENT[0] > 5:
+                _DZ_SENT.popleft()
+            if len(_DZ_SENT) < limit:
+                _DZ_SENT.append(now)
+                return
+            wait = 5 - (now - _DZ_SENT[0]) + 0.05
+        time.sleep(max(0.05, wait))
+
+
 def deezer_get(path, _again=True):
-    """Deezer's public API (no account needed). Requests are spaced out (Deezer allows about 50 in 5 seconds),
-    and if Deezer says it's busy, Rover waits a moment and tries once more."""
-    with _DZ_LOCK:
-        gap = _DZ_LAST[0] + 0.12 - time.time()
-        if gap > 0:
-            time.sleep(gap)
-        _DZ_LAST[0] = time.time()
+    """Deezer's public API (no account needed). Requests share one limit (see dz_pace), and if Deezer still
+    says it's busy, Rover waits a moment and tries once more."""
+    dz_pace()
     req = urllib.request.Request(DEEZER + path, headers={"User-Agent": "Rover"})
     with urllib.request.urlopen(req, timeout=15) as r:
         data = json.loads(r.read().decode("utf-8", "replace"))
