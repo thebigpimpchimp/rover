@@ -988,7 +988,7 @@ class Engine:
 
     def redownload(self, file, reason, target=None):
         """Get a song you already have again, from someone else, with stricter rules for what was wrong
-        (reason: censored | version | quality | other). The new file replaces the old one everywhere."""
+        (reason: censored | version | quality | broken | wrong_song | wrong_artist | other). The new file replaces the old one everywhere."""
         with self.lock:
             k = next((k for k, v in self.library.songs.items()
                       if v.get("path") == file or file in (v.get("paths") or [])), None)
@@ -1010,10 +1010,24 @@ class Engine:
             pass
         sid = (v.get("ids") or [None])[0]
         sid = sid if sid and "-" not in sid and len(sid) == 22 else None   # a real Spotify id
+        wrong = reason in ("wrong_song", "wrong_artist")
+        real = 0
+        if wrong or reason == "broken":
+            # this file is a different song (or a broken one that may be cut short), so its length can't be trusted:
+            # get the real one from Deezer (no login needed)
+            try:
+                want = ss.norm(ss.clean_title(title))
+                for x in (ss.deezer_search(f"{artist} {title}").get("tracks") or [])[:10]:
+                    if ss.norm(ss.clean_title(x.get("title") or "")) == want and \
+                            (not artist or any(ss.norm(artist) == ss.norm(a) for a in x.get("artists") or [])):
+                        real = x.get("duration") or 0
+                        break
+            except Exception:
+                real = 0
         one = {"id": sid, "title": title, "artists": [artist] if artist else [], "album": v.get("album", ""),
-               "duration": dur, "image": v.get("cover"),
+               "duration": real if (wrong or reason == "broken") else dur, "image": v.get("cover"),
                "redo": {"key": k, "file": v["path"], "reason": reason, "size": st.st_size, "tier": ss.tier(cur),
-                        "target": target or None}}
+                        "target": target or None, "bad_dur": dur if (wrong or reason == "broken") else 0}}
         pid = "redo:" + hashlib.md5(v["path"].encode()).hexdigest()[:12]
         return pid if self.add_playlist(pid, title, v.get("cover"), one=one) else None
 
@@ -1060,7 +1074,7 @@ class Engine:
         return path
 
     # ---- auto-download (optional, per playlist) ----
-    AUTO_EVERY = 4 * 60   # look for new or missing songs every 4 minutes while Rover runs
+    AUTO_EVERY = 15 * 60   # look for new or missing songs every 15 minutes while Rover runs (and when you open Playlists)
 
     def auto_ids(self):
         with self.lock:
@@ -1115,7 +1129,7 @@ class Engine:
         self.auto_saw(pid, tracks, snap)   # anything not on the phone yet: search for it now
 
     def poke_auto(self):
-        """Look for new songs now (when you open your playlists), rather than waiting up to 10 minutes.
+        """Look for new songs now (when you open your playlists), rather than waiting up to 15 minutes.
         At most once a minute."""
         if not self.auto or time.time() - getattr(self, "_auto_at", 0) < 60:
             return

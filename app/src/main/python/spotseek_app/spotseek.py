@@ -14,6 +14,7 @@ Usage:
 
 import asyncio
 import base64
+import collections
 import hashlib
 import json
 import os
@@ -409,11 +410,26 @@ class Spotify:
             raise SpotifyBusy(f"Spotify is limiting requests right now. Try again in {mins} minute{'s' if mins != 1 else ''}."
                               if left > 60 else "Spotify is limiting requests right now. Try again in a moment.")
 
+    _PACE = threading.Lock()
+    _SENT = collections.deque()
+
+    def _pace(self):
+        """At most 15 requests to Spotify in any 30 seconds: a burst is what gets an app limited for hours."""
+        with Spotify._PACE:
+            now = time.time()
+            while Spotify._SENT and now - Spotify._SENT[0] > 30:
+                Spotify._SENT.popleft()
+            if len(Spotify._SENT) >= 15:
+                time.sleep(max(0.0, 30 - (now - Spotify._SENT[0])) + 0.05)
+                Spotify._SENT.popleft()
+            Spotify._SENT.append(time.time())
+
     def get(self, url):
         if not url.startswith("http"):
             url = self.API + url
         for _ in range(5):
             self._busy_check()
+            self._pace()
             self._ensure_token()
             req = urllib.request.Request(url, headers={"Authorization": f"Bearer {self.token['access_token']}"})
             try:
@@ -488,7 +504,7 @@ class Spotify:
         return {"id": t["id"], "title": t["name"],
                 "artists": [a["name"] for a in t.get("artists", [])],
                 "artist_ids": [a.get("id") for a in t.get("artists", [])],
-                "album": album.get("name", ""), "duration": t.get("duration_ms", 0) / 1000,
+                "album": album.get("name", ""), "album_id": album.get("id") or "", "duration": t.get("duration_ms", 0) / 1000,
                 "image": self._img(album, "medium"), "image_large": self._img(album),
                 "explicit": bool(t.get("explicit")), "isrc": (t.get("external_ids") or {}).get("isrc") or "",
                 "popularity": t.get("popularity")}
@@ -606,7 +622,7 @@ class Spotify:
                      art_url=self._img(album), thumb=self._img(album, "medium"),
                      artist_ids=[a.get("id") for a in t.get("artists", [])],
                      album_total=album.get("total_tracks") or 0, explicit=bool(t.get("explicit")),
-                     album_type=album.get("album_type") or "", album_date=album.get("release_date") or "")
+                     album_type=album.get("album_type") or "", album_date=album.get("release_date") or "", album_id=album.get("id") or "")
 
     def album_tracks(self, aid):
         a = self.album(aid)
@@ -622,7 +638,7 @@ class Spotify:
                     album=a.get("name", ""), duration=t.get("duration_ms", 0) / 1000,
                     art_url=art, thumb=thumb, artist_ids=[x.get("id") for x in t.get("artists", [])],
                     album_total=a.get("total_tracks") or 0, explicit=bool(t.get("explicit")),
-                    album_type=a.get("album_type") or "", album_date=a.get("release_date") or "",
+                    album_type=a.get("album_type") or "", album_date=a.get("release_date") or "", album_id=a.get("id") or "",
                     track_no=t.get("track_number") or 0, disc_no=t.get("disc_number") or 0,
                     album_artist=", ".join(x["name"] for x in a.get("artists", []) if x.get("name"))))
             if not page.get("next"):
@@ -671,7 +687,7 @@ class Spotify:
                 out.append({"id": t["id"], "title": t["name"],
                             "artists": [a["name"] for a in t.get("artists", [])],
                             "artist_ids": [a.get("id") for a in t.get("artists", [])],
-                            "album": album.get("name", ""), "duration": t.get("duration_ms", 0) / 1000,
+                            "album": album.get("name", ""), "album_id": album.get("id") or "", "duration": t.get("duration_ms", 0) / 1000,
                             "image": self._img(album, "medium"), "image_large": self._img(album),
                             "explicit": bool(t.get("explicit")), "isrc": (t.get("external_ids") or {}).get("isrc") or ""})
             if len(out) >= 10:
@@ -692,7 +708,7 @@ class Spotify:
                 album=album.get("name", ""), duration=t.get("duration_ms", 0) / 1000,
                 art_url=self._img(album), thumb=self._img(album, "medium"),
                 artist_ids=[a.get("id") for a in t.get("artists", [])], album_total=album.get("total_tracks") or 0,
-                explicit=bool(t.get("explicit")), album_type=album.get("album_type") or "", album_date=album.get("release_date") or "")
+                explicit=bool(t.get("explicit")), album_type=album.get("album_type") or "", album_date=album.get("release_date") or "", album_id=album.get("id") or "")
             tr.added_at = entry.get("added_at", "")
             tracks.append(tr)
         return tracks
@@ -711,7 +727,7 @@ class Spotify:
                 album=(t.get("album") or {}).get("name", ""),
                 duration=t.get("duration_ms", 0) / 1000,
                 album_total=album.get("total_tracks") or 0, explicit=bool(t.get("explicit")),
-                album_type=album.get("album_type") or "", album_date=album.get("release_date") or "", art_url=self._img(album),
+                album_type=album.get("album_type") or "", album_date=album.get("release_date") or "", album_id=album.get("id") or "", art_url=self._img(album),
                 thumb=self._img(album, "medium"),
                 artist_ids=[a.get("id") for a in t.get("artists", [])],
             ))
@@ -721,14 +737,36 @@ class Spotify:
 DEEZER = "https://api.deezer.com"
 
 
-def deezer_get(path):
-    """Deezer's public API (no account needed)."""
+_DZ_LOCK = threading.Lock()
+_DZ_LAST = [0.0]
+
+
+def deezer_get(path, _again=True):
+    """Deezer's public API (no account needed). Requests are spaced out (Deezer allows about 50 in 5 seconds),
+    and if Deezer says it's busy, Rover waits a moment and tries once more."""
+    with _DZ_LOCK:
+        gap = _DZ_LAST[0] + 0.12 - time.time()
+        if gap > 0:
+            time.sleep(gap)
+        _DZ_LAST[0] = time.time()
     req = urllib.request.Request(DEEZER + path, headers={"User-Agent": "Rover"})
     with urllib.request.urlopen(req, timeout=15) as r:
         data = json.loads(r.read().decode("utf-8", "replace"))
     if isinstance(data, dict) and data.get("error"):
+        if _again and str((data["error"] or {}).get("code")) == "4":   # "quota exceeded": too many at once
+            time.sleep(5)
+            return deezer_get(path, _again=False)
         raise LookupError(str(data["error"].get("message") or "Deezer error"))
     return data
+
+
+def deezer_album_info(album, artist):
+    """An album's biggest cover and release date from Deezer (None if Deezer doesn't know it)."""
+    dzid = deezer_find_album(album, artist)
+    if not dzid:
+        return None
+    a = deezer_get(f"/album/{dzid}")
+    return {"cover": a.get("cover_xl") or a.get("cover_big") or "", "date": a.get("release_date") or ""}
 
 
 # ---- Deezer stand-ins for Spotify's artist and album pages (used while Spotify is limiting requests or can't
@@ -787,8 +825,8 @@ def deezer_artist_popular(dzid):
         if not title or key in seen:
             continue
         seen.add(key)
-        out.append({"id": f"dz{t.get('id')}", "title": title, "artists": [ar.get("name") or ""], "artist_ids": [],
-                    "album": al.get("title") or "", "duration": t.get("duration") or 0,
+        out.append({"id": f"dz{t.get('id')}", "title": title, "artists": [ar.get("name") or ""], "artist_ids": [f"dzar{dzid}"],
+                    "album": al.get("title") or "", "album_id": f"dz{al['id']}" if al.get("id") else "", "duration": t.get("duration") or 0,
                     "image": al.get("cover_medium"), "image_large": al.get("cover_xl") or al.get("cover_big"),
                     "explicit": bool(t.get("explicit_lyrics")), "isrc": t.get("isrc") or ""})
         if len(out) >= 10:
@@ -818,6 +856,7 @@ def deezer_search(query):
         seen.add(k)
         tracks.append({"id": f"dz{t['id']}", "title": t.get("title") or "", "artists": [ar.get("name") or ""],
                        "artist_ids": [f"dzar{ar['id']}"] if ar.get("id") else [], "album": al.get("title") or "",
+                       "album_id": f"dz{al['id']}" if al.get("id") else "",
                        "duration": t.get("duration") or 0, "image": al.get("cover_medium"),
                        "image_large": al.get("cover_xl") or al.get("cover_big"),
                        "explicit": bool(t.get("explicit_lyrics")), "isrc": t.get("isrc") or "", "popularity": None})
@@ -889,7 +928,8 @@ def deezer_album(num):
                             art_url=card["image_large"], thumb=card["image"],
                             album_total=a.get("nb_tracks") or len(rows), explicit=bool(t.get("explicit_lyrics")),
                             album_type=card["type"], album_date=a.get("release_date") or "",
-                            track_no=t.get("track_position") or 0, disc_no=t.get("disk_number") or 0, album_artist=artist))
+                            track_no=t.get("track_position") or 0, disc_no=t.get("disk_number") or 0, album_artist=artist,
+                            album_id=f"dz{num}"))
     return dict(card, label=a.get("label") or "", date=a.get("release_date") or ""), tracks
 
 
@@ -906,7 +946,7 @@ def deezer_playlist_tracks(pid):
             al, ar = t.get("album") or {}, t.get("artist") or {}
             out.append(Track(id=f"dz{t.get('id')}", title=t.get("title_short") or t["title"], artists=[ar.get("name") or ""],
                              album=al.get("title") or "", duration=t.get("duration") or 0,
-                             art_url=al.get("cover_xl") or al.get("cover_big"), thumb=al.get("cover_medium"),
+                             art_url=al.get("cover_xl") or al.get("cover_big"), thumb=al.get("cover_medium"), album_id=f"dz{al['id']}" if al.get("id") else "",
                              explicit=bool(t.get("explicit_lyrics"))))
         index += len(rows)
         if not rows or not page.get("next"):
@@ -934,6 +974,7 @@ class Track:
     track_no: int = 0                             # its place on the album (album downloads)
     disc_no: int = 0
     album_artist: str = ""
+    album_id: str = ""                            # the album's id (Spotify id, or "dz…" for Deezer): for "Go to album"
 
     @property
     def artist(self):
@@ -1132,6 +1173,26 @@ def version_ok(c, track):
                 return False
             if c.duration and track.duration and abs(c.duration - track.duration) > 2:
                 return False
+        elif r in ("wrong_song", "wrong_artist"):
+            # the whole title in the file's own name (no near misses), the right length, and not the wrong song again
+            bw = set(base.split())
+            if not all(t in bw for t in tokens(clean_title(track.title))):
+                return False
+            if r == "wrong_artist":   # it was someone else's song: the artist has to be named on the file itself
+                fw = set(full.split())
+                if not any(all(t in fw for t in tokens(a)) for a in track.artists):
+                    return False
+            bad = redo.get("bad_dur") or 0
+            if c.duration and track.duration and abs(c.duration - track.duration) > 4:
+                return False
+            if bad and c.duration and abs(c.duration - bad) < 1.5 and not (track.duration and abs(track.duration - bad) < 3):
+                return False   # the same length as the wrong song: most likely that song again
+        elif r == "broken":
+            if c.duration and track.duration and abs(c.duration - track.duration) > 3:
+                return False   # not the full song
+            bad = redo.get("bad_dur") or 0
+            if bad and c.duration and abs(c.duration - bad) < 1 and track.duration and abs(track.duration - bad) > 3:
+                return False   # cut off at the same point as the broken copy
         elif r == "quality" and not redo.get("target"):   # with a target, the target decides (see passes_quality)
             if tier(c) <= redo.get("tier", -1):
                 return False
@@ -1163,7 +1224,10 @@ def matches_track(c, track, skip_words, loose_title=False, loose_artist=False):
     path = norm(c.filename)
     words = set(path.split())
     title_toks = tokens(clean_title(track.title))
-    hits = sum(t in words for t in title_toks)
+    # the title must be in the file's own name: a folder named after the album ("How to Save a Life")
+    # would otherwise make every song in it look like the title song
+    base_words = set(norm(os.path.basename(c.filename.replace("\\", "/"))).split())
+    hits = sum(t in base_words for t in title_toks)
     # loose: one word may differ in titles of three words or more ("Pt. 2", spelling, missing "feat")
     need = len(title_toks) - (1 if loose_title and len(title_toks) >= 3 else 0)
     if hits < need:

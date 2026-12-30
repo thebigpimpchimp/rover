@@ -927,18 +927,18 @@ def artist_picture(name, aid=None):
     k = name.lower()
     if k not in known:
         try:
-            c = cfg()
-            sp = spotify(c) if spotify_ready(c) else None
-            url = None
-            if sp and sp.logged_in:
-                try:
-                    url = sp.artist_image(name, aid) or ""
-                except (ss.SpotifyBusy, ss.NeedLogin):
-                    url = None
-            if not url:   # without Spotify (or it has no picture): Deezer's photo of them
-                a = ss.deezer_find_artist(name)
-                dz = a and (a.get("picture_xl") or a.get("picture_big"))
-                url = dz if dz and "/artist//" not in dz else (url or "")   # (Deezer's "no photo" picture has an empty name)
+            # Deezer's photo of them (asking Spotify for every artist got Rover rate-limited); Spotify only if Deezer has none
+            a = ss.deezer_find_artist(name)
+            dz = a and (a.get("picture_xl") or a.get("picture_big"))
+            url = dz if dz and "/artist//" not in dz else ""   # (Deezer's "no photo" picture has an empty name)
+            if not url:
+                c = cfg()
+                sp = spotify(c) if spotify_ready(c) else None
+                if sp and sp.logged_in:
+                    try:
+                        url = sp.artist_image(name, aid) or ""
+                    except (ss.SpotifyBusy, ss.NeedLogin):
+                        url = ""
             known[k] = url
         except Exception:
             return None
@@ -1339,6 +1339,7 @@ class Handler(BaseHTTPRequestHandler):
                     for t in tracks:
                         k = e.library.find(t)
                         out.append({"id": t.id, "alist": list(t.artists), "title": t.title, "artists": ", ".join(t.artists), "album": t.album,
+                                    "album_id": getattr(t, "album_id", "") or "", "artist_ids": list(getattr(t, "artist_ids", None) or []),
                                     "duration": t.duration, "image": t.thumb or t.art_url,
                                     "file": e.library.path_for(k) if k else None})
                 return self.send_json({"tracks": out, "auto": q["id"] in e.auto_ids(), "auto_status": e.auto_status(q["id"]),
@@ -1363,13 +1364,41 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"found": True, **pick, "tracks": [
                     {"id": t.id, "title": t.title, "artists": ", ".join(t.artists), "duration": t.duration, "file": f}
                     for t, f in zip(tracks, files)]})
+            if path == "/api/find_album":   # "Go to album" for a song whose album id isn't known: found by name
+                name, artist = q.get("name", "").strip(), q.get("artist", "").strip()
+                song = q.get("track", "").strip()
+                if not name and song:   # a song without an album tag: its album from Deezer (no login, no Spotify requests)
+                    try:
+                        want = ss.norm(ss.clean_title(song))
+                        for x in (ss.deezer_search(f"{artist} {song}").get("tracks") or [])[:10]:
+                            if ss.norm(ss.clean_title(x.get("title") or "")) == want and x.get("album_id"):
+                                return self.send_json({"id": x["album_id"], "name": x.get("album") or ""})
+                    except Exception:
+                        pass
+                    return self.send_json({"id": ""})
+                c = cfg()
+                sp = spotify(c) if spotify_ready(c) else None
+                if sp and sp.logged_in:
+                    try:
+                        found = sp.search(f'album:"{name}" artist:"{artist}"')["albums"] or sp.search(f"{name} {artist}")["albums"]
+                        want = ss.norm(ss.clean_title(name))
+                        hit = next((a for a in found if ss.norm(ss.clean_title(a["name"])) == want), None)
+                        if hit:
+                            return self.send_json({"id": hit["id"]})
+                    except Exception:
+                        pass
+                try:
+                    dz = ss.deezer_find_album(name, artist)
+                except Exception:
+                    dz = None
+                return self.send_json({"id": f"dz{dz}" if dz else ""})
             if path == "/api/album":
                 if q["id"].startswith("dz"):   # an album from a Deezer artist page: the same page, from Deezer
                     card, tracks = ss.deezer_album(q["id"])
                     e = engine()
                     with e.lock:
                         saved = [bool(e.library.find(t)) for t in tracks]
-                    return self.send_json({**card, "tracks": [{"title": t.title, "artists": ", ".join(t.artists), "duration": t.duration,
+                    return self.send_json({**card, "tracks": [{"id": t.id, "artist_ids": list(getattr(t, "artist_ids", None) or []), "title": t.title, "artists": ", ".join(t.artists), "duration": t.duration,
                                                                "saved": s} for t, s in zip(tracks, saved)]})
                 sp = spotify()
                 try:
@@ -1388,14 +1417,14 @@ class Handler(BaseHTTPRequestHandler):
                     e = engine()
                     with e.lock:
                         saved = [bool(e.library.find(t)) for t in tracks]
-                    return self.send_json({**card, "tracks": [{"title": t.title, "artists": ", ".join(t.artists), "duration": t.duration,
+                    return self.send_json({**card, "tracks": [{"id": t.id, "artist_ids": list(getattr(t, "artist_ids", None) or []), "title": t.title, "artists": ", ".join(t.artists), "duration": t.duration,
                                                                "saved": s} for t, s in zip(tracks, saved)]})
                 e = engine()
                 with e.lock:
                     saved = [bool(e.library.find(t)) for t in tracks]
                 return self.send_json({**sp._album_card(raw),
                     "label": raw.get("label", ""), "date": raw.get("release_date", ""),
-                    "tracks": [{"title": t.title, "artists": ", ".join(t.artists), "duration": t.duration,
+                    "tracks": [{"id": t.id, "artist_ids": list(getattr(t, "artist_ids", None) or []), "title": t.title, "artists": ", ".join(t.artists), "duration": t.duration,
                                 "saved": s} for t, s in zip(tracks, saved)]})
             if path == "/playlist-cover":
                 p = engine().playlist_cover(q.get("name", ""))
@@ -1506,7 +1535,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": ok}, 200 if ok else 409)
             if path == "/api/redownload":   # get a song again from someone else (it was censored, wrong version...)
                 p = library_file(data.get("f"))
-                reason = data.get("reason") if data.get("reason") in ("censored", "version", "quality", "other") else "other"
+                reason = data.get("reason") if data.get("reason") in ("censored", "version", "quality", "broken", "wrong_song", "wrong_artist", "other") else "other"
                 tgt = data.get("target") if reason == "quality" and isinstance(data.get("target"), dict) else None
                 if tgt:   # a quality to aim for: bitrate (kbps), sample rate (Hz), bit depth
                     tgt = {k: max(0, int(tgt.get(k) or 0)) for k in ("kbps", "rate", "bits")}
@@ -1782,8 +1811,8 @@ def offline_keeper():
                     if artist_picture(n, aid) is None and n.lower() not in known:
                         break      # offline: try again next round
                     time.sleep(0.4)
-                # complete albums get their official cover (the biggest Spotify has) in every song, once
-                if logged and not os.path.exists(os.path.join(eng.DATA_DIR, "no_official_art")):   # (needs Spotify)
+                # complete albums get their official cover in every song, once (from Deezer: 1000×1000, and no Spotify)
+                if not os.path.exists(os.path.join(eng.DATA_DIR, "no_official_art")):
                     albums = {}
                     for k, v in songs:
                         if v.get("album") and v.get("path") and os.path.isfile(v["path"]):
@@ -1791,16 +1820,16 @@ def offline_keeper():
                             artist = (v.get("artists") or [stem.split(" - ", 1)[0] if " - " in stem else ""])[0]
                             albums.setdefault((v["album"], artist), []).append(v)
                     done_art = pic_index().setdefault("official_art", {})
-                    sp = spotify(c)
                     for (album, artist), vs in list(albums.items())[:200]:
                         tk = (album + "|" + artist).lower()
                         total = max([int(x.get("album_total") or 0) for x in vs] + [0])
                         if done_art.get(tk) or not total or len(vs) < total:
                             continue   # already done, or not complete
                         try:
-                            url = sp.album_cover(album, artist)
+                            info = ss.deezer_album_info(album, artist)
+                            url = info and info.get("cover")
                         except Exception:
-                            break      # offline or not logged in
+                            break      # offline
                         done_art[tk] = url or "-"
                         if url:
                             try:
@@ -1822,15 +1851,15 @@ def offline_keeper():
                         artist = (v.get("artists") or [stem.split(" - ", 1)[0] if " - " in stem else ""])[0]
                         todo.setdefault((v["album"], artist), []).append(k)
                 tried = pic_index().setdefault("dates_tried", {})
-                sp = spotify(c) if logged else None
-                for (album, artist), keys in (list(todo.items())[:60] if sp else []):   # (needs Spotify)
+                for (album, artist), keys in list(todo.items())[:60]:   # (from Deezer: no Spotify in the background)
                     tk = (album + "|" + artist).lower()
                     if tried.get(tk, 0) > time.time() - 7 * 86400:
                         continue   # looked for it recently and Spotify didn't know it
                     try:
-                        d = sp.album_date(album, artist)
+                        info = ss.deezer_album_info(album, artist)
+                        d = info and info.get("date")
                     except Exception:
-                        break      # offline or not logged in
+                        break      # offline
                     tried[tk] = time.time()
                     if d:
                         with e.lock:
